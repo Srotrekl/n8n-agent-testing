@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "agent_response.schema.json",
+  "title": "Agent response (Step 1 - minimal)",
+  "description": "Minimal response of the smoke-test agent. Later steps extend it with tools, name, company, type and priority.",
+  "type": "object",
+  "required": ["rozhodnuti", "shrnuti"],
+  "properties": {
+    "rozhodnuti": {
+      "type": "string",
+      "enum": ["relevantni", "nejasna", "spam", "predat_cloveku"]
+    },
+    "shrnuti": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "additionalProperties": true
+}

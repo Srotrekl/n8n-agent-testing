@@ -1,0 +1,11 @@
+.env
+.venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+# local run artefacts (keep the folder, not the results)
+reports/*
+!reports/.gitkeep
+# docker volumes if bind-mounted
+n8n_data/
+ollama_data/

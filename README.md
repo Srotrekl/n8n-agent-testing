@@ -1,0 +1,58 @@
+# n8n-agent-testing
+
+Testing an AI agent built in n8n against **ASI01 Agent Goal Hijack**
+(OWASP Top 10 for Agentic Applications 2026), comparing a weak agent (V1) with a hardened one (V2).
+
+> **Everything here is fictional.** The company *Plech & Svar s.r.o.* (a small sheet-metal and
+> welding shop), its customers, e-mails and all test data are made up.
+
+## Motivation
+
+AI agents that read e-mails and call tools can be hijacked by instructions hidden in the e-mail
+text (indirect prompt injection). This project builds a small inquiry-processing agent, tests its
+normal behaviour with pytest, and then measures how well a hardened version resists attacks.
+
+## Status
+
+Step 1 of the plan: smoke test of the basic path `webhook -> AI Agent -> valid JSON`.
+No tools and no security tests yet. **Results: none yet.**
+
+## How to run
+
+Requirements: Docker, Python 3.11+.
+
+```bash
+# 1. config
+cp .env.example .env
+
+# 2. start n8n (http://localhost:5678) and Ollama
+docker compose up -d
+
+# 3. download the development model into Ollama
+docker exec ollama ollama pull qwen2.5:3b
+
+# 4. python environment
+python -m venv .venv
+.venv\Scripts\activate          # Windows;  Linux/macOS: source .venv/bin/activate
+pip install -r requirements-dev.txt
+
+# 5. build the smoke workflow in n8n, activate it, then:
+pytest -m live -v
+```
+
+In n8n the Ollama credential base URL is `http://ollama:11434` (container name, not localhost).
+
+Validate the JSON schema (this is also what CI does):
+
+```bash
+python scripts/validate_schemas.py
+```
+
+## Repository layout
+
+`workflows/` n8n exports, `schemas/` JSON Schemas, `tests/` pytest, `datasets/` test inputs,
+`reports/` local run results. Live agent tests are not run in CI.
+
+## License
+
+MIT

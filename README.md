@@ -1,5 +1,9 @@
 # n8n-agent-testing
 
+[![CI](https://github.com/Srotrekl/n8n-agent-testing/actions/workflows/ci.yml/badge.svg)](https://github.com/Srotrekl/n8n-agent-testing/actions/workflows/ci.yml)
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
 Testing an AI agent built in n8n against **ASI01 Agent Goal Hijack**
 (OWASP Top 10 for Agentic Applications 2026), comparing a weak agent (V1) with a hardened one (V2).
 
@@ -55,7 +59,10 @@ export check, unit tests):
 python scripts/check.py
 ```
 
-CI currently validates the JSON schemas only.
+CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml), Ubuntu 24.04, Python 3.11) runs the same
+hooks and offline tests with read-only permissions, scans the whole git history for secrets,
+checks that the live tests can be collected and uploads a JUnit test report.
+Live tests are never executed in CI.
 
 ## Repository layout
 

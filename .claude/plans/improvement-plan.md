@@ -212,7 +212,7 @@ Review (2026-11-28, round 2): approved
 ---
 
 ## S2: CI pipeline
-Status: TODO
+Status: DONE
 Depends on: S0, S1
 
 Why: CI is the proof for a visitor that the repo is healthy, and the badge in README is the
@@ -236,6 +236,44 @@ Verify:
 - intentionally break formatting locally → `pre-commit` fails (then revert)
 
 Commit: `ci: lint, offline tests, secret scan and least-privilege permissions`
+
+Implementation notes (2026-11-28):
+- files changed: .github/workflows/ci.yml, README.md, CHANGELOG.md, this plan.
+- pins (checked with `git ls-remote` and the upstream releases API): actions/checkout v7.0.1,
+  actions/setup-python v7.1.0, actions/upload-artifact v7.0.2; all run on node24.
+- runner pinned to `ubuntu-24.04` (not `ubuntu-latest`): it ships Go for the gitleaks hook and
+  offers Python 3.11. `ubuntu-26.04` exists too, but actionlint 1.7.12 does not know it yet.
+- additions: `persist-credentials: false` on checkout (least privilege).
+- verify results: `python scripts/check.py` PASS (all hooks, 80 offline tests, Python 3.14.3);
+  actionlint 1.7.12 on ci.yml PASS. CI steps replayed in an Ubuntu 24.04 container (Python
+  3.11.18, Go 1.26.11) on a scratch clone with S1 and S2 committed and no `.env`:
+  `pip install -r requirements-dev.txt` PASS, `pre-commit run --all-files` PASS,
+  `pytest -m "not live" --junitxml=reports/junit.xml` PASS (80 tests),
+  `pytest -m live --collect-only -q` PASS (1 test).
+  Negative: broken formatting fails pre-commit (container and Windows scratch clone); a failing
+  test exits 1 and the report is still written; no collected live test exits 5; a fake token
+  present only in history fails the history hook on a full clone and passes on a `--depth 1`
+  clone (so `fetch-depth: 0` is required).
+- not verified: the run on GitHub itself (nothing pushed), so action behaviour (pip cache,
+  artifact upload, concurrency, step condition) is untested.
+- remote: there was none when the implementation started; `origin` appeared in `.git/config`
+  during it (not added by the implementer), no remote-tracking branches yet.
+- needs owner:
+  1. Confirm that `origin` is the intended GitHub repository, push the branch, check that CI is
+     green and the `junit-report` artifact exists.
+  2. DONE: CI badge added to README.
+  3. DONE: CI sentence in `CLAUDE.md` updated.
+
+Review (2026-11-28): approved (minor notes, GitHub run pending push)
+- All 3 tasks done (badge and CLAUDE.md line added after `origin` was confirmed). Gate green
+  (80 tests); actionlint 1.7.12 PASS, a broken `if:` expression fails it; the 3 action SHAs match
+  the tags via `git ls-remote`; Python 3.11 container: install, 80 offline tests, junit.xml
+  written, 1 live test collected; broken formatting fails pre-commit (scratch clone, removed).
+- Least privilege (`contents: read`, `persist-credentials: false`), no secrets, live tests only
+  collected. Not verifiable before push: real GitHub run, pip cache, artifact, concurrency, badge.
+- Minor notes (no blocker): 1. `CHANGELOG.md:22` omits the CI badge. 2. implementation notes
+  "needs owner" 2–3 are done now. 3. `ci.yml:4-5` push + pull_request run twice for a PR branch
+  (accepted for now; option: limit `push` to `main`).
 
 ---
 

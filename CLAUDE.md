@@ -10,7 +10,8 @@ Full brief: `.claude/PROJECT_BRIEF.md`.
 - n8n UI work: give click-by-click instructions (node, field, value, how to verify), no code for it.
 - All data fictional. No Google Drive/Sheets/cloud storage (only Claude API for the final report).
 - Secrets only in `.env`; repo has `.env.example` only. Model name only in env.
-- Live tests (marker `live`) never run in CI; CI validates dataset and JSON schema only.
+- Live tests (marker `live`) never run in CI; CI runs only offline checks (pre-commit hooks,
+  offline tests, live test collection).
 - Do not add features beyond the current step. If unclear, ask first.
 - Model/effort advice: at the start of every step, say in one sentence whether Sonnet at medium effort
   is enough or the owner should switch to higher effort or a stronger model (Opus), and why.
@@ -25,10 +26,11 @@ Full brief: `.claude/PROJECT_BRIEF.md`.
   orchestrates: it starts a Sonnet subagent that implements per `implement-section`, then an
   Opus subagent that reviews per `review-section`. Returned findings go back to a Sonnet
   subagent automatically; after 3 rounds without approval, stop and ask the owner.
-  The owner gets one Czech summary per section and decides about the commit.
+  The owner gets one Czech summary per section.
 - One section per session turn; stop at `READY FOR REVIEW`. Only review sets `DONE`.
 - Review checks per project part: `.claude/review-checklist.md`.
-- Owner commits after approval; Claude never commits or pushes unless asked.
+- Claude commits each review-approved section locally on the feature branch (owner's standing
+  permission, 2026-11-28). Never push, merge into `main` or release unless asked.
 
 ## Quality gate (Definition of Done for any change)
 - `python scripts/check.py` green (pre-commit: ruff lint+format, schema check, secret scan,

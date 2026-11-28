@@ -4,15 +4,53 @@ on:
   push:
   pull_request:
 
+# least privilege: the workflow only reads the repository
+permissions:
+  contents: read
+
+# a newer run for the same branch or pull request cancels the outdated one
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  validate-schemas:
-    runs-on: ubuntu-latest
+  offline-checks:
+    name: Offline checks
+    runs-on: ubuntu-24.04 # pinned image, not ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the gitleaks history hook needs every commit
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.11"
-      - run: pip install jsonschema==4.26.0
-      - name: Validate JSON schemas
-        run: python scripts/validate_schemas.py
-# Live agent tests (marker "live") are deliberately NOT run here: CI has no n8n or Ollama.
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Lint, format, schemas, secrets and workflow export check
+        run: pre-commit run --all-files
+
+      - name: Offline tests
+        id: tests
+        run: pytest -m "not live" --junitxml=reports/junit.xml
+
+      # Live tests (marker "live") are deliberately NEVER executed in CI: there is no n8n or
+      # Ollama here and model output is non-deterministic. They only have to import and collect.
+      - name: Collect live tests without running them
+        run: pytest -m live --collect-only -q
+
+      - name: Upload test report
+        # also after failed tests; skipped when the tests never started
+        if: ${{ !cancelled() && steps.tests.outcome != 'skipped' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: junit-report
+          path: reports/junit.xml
+          if-no-files-found: error

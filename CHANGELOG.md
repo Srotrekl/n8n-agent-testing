@@ -17,14 +17,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   secrets inside JSON, code and URL strings; n8n expressions and reserved fictional domains
   are accepted.
 - Docker healthchecks.
+- CI runs all pre-commit hooks and the offline tests, collects the live tests without running
+  them and uploads a JUnit report.
+- CI, Python and license badges in the README.
 
 ### Changed
 - Pytest configuration moved from `pytest.ini` to `pyproject.toml`; unknown markers now fail.
 - Project brief moved to `.claude/PROJECT_BRIEF.md`.
+- CI replaces the schema-only job; outdated runs on the same branch are cancelled.
 
 ### Security
 - n8n and Ollama are reachable from this machine only (`127.0.0.1`).
 - Workflows cannot read container environment variables; version notifications are off.
+- CI has read-only permissions, keeps no checkout credentials and pins actions to commit SHAs.
 
 ### Fixed
 - Tests now load `.env`; before, changing it had no effect.

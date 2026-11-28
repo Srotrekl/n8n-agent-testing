@@ -32,6 +32,11 @@ Argument (optional): section id, e.g. `S2`. Without it, take the first section w
    - verify results: ... (paste command + PASS/FAIL)
    - needs owner: ... (steps the owner must do, e.g. docker, LAN check, push)
    ```
-10. Report to the owner in Czech: what changed, why, exact commands they should run to verify,
-    expected output, and the suggested commit message. Then say:
-    "Přepni na Opus a spusť `/review-section <id>`." Do NOT commit, do NOT start the next section.
+10. Start the reviewer: Agent tool with `model: "opus"` (fresh agent, not a fork). Tell it to read
+    and follow `.claude/skills/review-section/SKILL.md` for this section, not to commit, never to
+    read `.env`, and to return its verdict, findings and the two interview questions in Czech.
+    Give it facts only (section id, owner-approved exceptions, files outside the section),
+    not your opinion of the quality. The owner asked for this after every section.
+11. Report to the owner in Czech: what changed, why, the reviewer's verdict and findings, exact
+    commands to verify and the suggested commit message. If returned, offer to fix the findings.
+    Do NOT commit, do NOT start the next section.

@@ -9,3 +9,4 @@ reports/*
 # docker volumes if bind-mounted
 n8n_data/
 ollama_data/
+.ruff_cache/

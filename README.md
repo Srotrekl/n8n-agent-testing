@@ -35,6 +35,7 @@ docker exec ollama ollama pull qwen2.5:3b
 python -m venv .venv
 .venv\Scripts\activate          # Windows;  Linux/macOS: source .venv/bin/activate
 pip install -r requirements-dev.txt
+pre-commit install              # run the checks automatically before every commit
 
 # 5. build the smoke workflow in n8n, activate it, then:
 pytest -m live -v
@@ -42,11 +43,15 @@ pytest -m live -v
 
 In n8n the Ollama credential base URL is `http://ollama:11434` (container name, not localhost).
 
-Validate the JSON schema (this is also what CI does):
+## Quality gate
+
+One command runs all offline checks (lint, format, secret scan, JSON schemas, unit tests):
 
 ```bash
-python scripts/validate_schemas.py
+python scripts/check.py
 ```
+
+CI currently validates the JSON schemas only.
 
 ## Repository layout
 

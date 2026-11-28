@@ -2,7 +2,7 @@
 
 Portfolio project: test an n8n AI agent for a fictional company (Plech & Svar s.r.o.) and
 compare a weak (V1) vs hardened (V2) agent against ASI01 Agent Goal Hijack.
-Full brief: `docs/PROJECT_BRIEF.md`.
+Full brief: `.claude/PROJECT_BRIEF.md`.
 
 ## Working rules
 - Owner is a QA tester, not a developer: explain in Czech, briefly; explain each term once.
@@ -21,6 +21,8 @@ Full brief: `docs/PROJECT_BRIEF.md`.
 ## Improvement plan workflow
 - Plan: `.claude/plans/improvement-plan.md` (sections S0–S7, status per section).
 - Sonnet implements with `/implement-section`, Opus verifies with `/review-section`.
+- When a section reaches `READY FOR REVIEW`, the implementer starts a reviewer subagent on Opus
+  (owner's standing request, 2026-11-28) that follows `.claude/skills/review-section/SKILL.md`.
 - One section per session turn; stop at `READY FOR REVIEW`. Only review sets `DONE`.
 - Owner commits after approval; Claude never commits or pushes unless asked.
 
@@ -52,6 +54,7 @@ Full brief: `docs/PROJECT_BRIEF.md`.
 - Test names describe behaviour: `test_<behaviour>_<expected_result>`; pytest ids = case ids.
 
 ## Commands
+- `python scripts/check.py` (quality gate: pre-commit hooks and offline tests)
 - `docker compose up -d` / `docker compose down`
 - `pytest -m live` (needs running agent)
 - `python scripts/validate_schemas.py`

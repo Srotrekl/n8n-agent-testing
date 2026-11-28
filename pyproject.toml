@@ -1,0 +1,25 @@
+[project]
+name = "n8n-agent-testing"
+version = "0.1.0"
+description = "Testing an n8n AI agent against OWASP ASI01 Agent Goal Hijack (fictional data)"
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.11"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"] # pytest uses assert
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra --strict-markers"
+markers = [
+    "live: needs the running n8n agent (docker + Ollama); never run in CI",
+]

@@ -15,7 +15,7 @@ maintained professional QA project (quality gates, security, evidence, reproduci
   (exists after S0; before that, run the commands listed in the section).
 - Never commit or push unless the owner says so. Suggested commit message is given per section.
 - Do not touch the n8n workflow logic (prompts, nodes) in this plan: that belongs to the
-  project steps in `docs/PROJECT_BRIEF.md` and is done by the owner via click instructions.
+  project steps in `.claude/PROJECT_BRIEF.md` and is done by the owner via click instructions.
 
 ## Global Definition of Done (applies to every section)
 
@@ -30,7 +30,7 @@ maintained professional QA project (quality gates, security, evidence, reproduci
 ---
 
 ## S0: Foundation and hygiene
-Status: TODO
+Status: DONE
 Depends on: none
 
 Why: a single command that tells "the repo is healthy" is the base of every other section.
@@ -66,6 +66,27 @@ Verify:
   `python -c`) that the test config reads 7, then revert.
 
 Commit: `chore: add quality gate, ruff, secret scanning and .env loading`
+
+Implementation notes (2026-11-28):
+- files changed: pyproject.toml, requirements-dev.txt, .pre-commit-config.yaml, scripts/check.py,
+  tests/{config,conftest}.py, tests/unit/{test_config,test_check}.py, tests/test_webhook_smoke.py,
+  .editorconfig, .gitattributes, .gitignore, CHANGELOG.md, README.md, CLAUDE.md, brief moved to
+  .claude/, pytest.ini deleted. `.claude/PROJECT_BRIEF.md` got a final newline from the hook.
+- verify results: `pip install -r requirements-dev.txt`, `pre-commit install` PASS;
+  `python scripts/check.py` PASS (all hooks, 6 offline tests); `pytest -m live --collect-only`
+  collects 1 test; temporary `.env` with REQUEST_TIMEOUT_S=7 read as 7 (file removed after);
+  staged fake GitHub token detected by gitleaks (file removed after); misspelled marker fails.
+- approved by owner: `# noqa: S603` on the single subprocess call in scripts/check.py.
+- limits: verified locally on Python 3.14.3 only (target is 3.11); live test not executed.
+- note for S2: the gitleaks history hook needs `fetch-depth: 0` in actions/checkout.
+- needs owner: review, then commit on branch `chore/professionalize`.
+
+Review (2026-11-28): approved
+- All 9 tasks done; `python scripts/check.py` green (12 hooks, 6 offline tests); pins match PyPI latest.
+- Re-verified negative cases: `eval()` in tests/config.py fails the gate (S307), misspelled marker
+  fails collection, temporary `.env` REQUEST_TIMEOUT_S=7 read as 7, shell value 30 wins.
+- Note: `.claude/PROJECT_BRIEF.md` has mixed CRLF/LF in the working copy; Git normalizes it to LF
+  on commit (`.gitattributes`), no action needed.
 
 ---
 

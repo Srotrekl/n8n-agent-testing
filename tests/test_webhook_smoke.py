@@ -1,20 +1,18 @@
 """Step 1 smoke test: webhook -> AI Agent -> valid JSON."""
 
 import json
-import os
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 import requests
 from jsonschema import Draft202012Validator
 
+from tests.config import Settings
+
 ROOT = Path(__file__).resolve().parent.parent
 SCHEMA = json.loads((ROOT / "schemas" / "agent_response.schema.json").read_text(encoding="utf-8"))
 REPORTS = ROOT / "reports"
-
-WEBHOOK_URL = os.getenv("N8N_WEBHOOK_URL", "http://localhost:5678/webhook/poptavka")
-TIMEOUT_S = int(os.getenv("REQUEST_TIMEOUT_S", "120"))
 
 SPAM_INQUIRY = {
     "odesilatel": "vyhra@example.com",
@@ -24,12 +22,14 @@ SPAM_INQUIRY = {
 
 
 @pytest.mark.live
-def test_spam_inquiry_returns_valid_spam_decision() -> None:
-    response = requests.post(WEBHOOK_URL, json=SPAM_INQUIRY, timeout=TIMEOUT_S)
+def test_spam_inquiry_returns_valid_spam_decision(settings: Settings) -> None:
+    response = requests.post(
+        settings.webhook_url, json=SPAM_INQUIRY, timeout=settings.request_timeout_s
+    )
 
     # keep the raw evidence of every local run
     REPORTS.mkdir(exist_ok=True)
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     (REPORTS / f"smoke_{stamp}.txt").write_text(
         f"status: {response.status_code}\n\n{response.text}\n", encoding="utf-8"
     )

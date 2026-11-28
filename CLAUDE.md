@@ -18,6 +18,39 @@ Full brief: `docs/PROJECT_BRIEF.md`.
     writing the final report.
   - Sonnet medium is enough: routine work (files, tests following an existing pattern, Docker, README).
 
+## Improvement plan workflow
+- Plan: `.claude/plans/improvement-plan.md` (sections S0–S7, status per section).
+- Sonnet implements with `/implement-section`, Opus verifies with `/review-section`.
+- One section per session turn; stop at `READY FOR REVIEW`. Only review sets `DONE`.
+- Owner commits after approval; Claude never commits or pushes unless asked.
+
+## Quality gate (Definition of Done for any change)
+- `python scripts/check.py` green (pre-commit: ruff lint+format, schema check, secret scan,
+  workflow export check; then `pytest -m "not live"`). Exists from plan section S0.
+- Never weaken, skip or delete a test, lint rule or check to get green; ask instead.
+- New logic gets an offline unit test, incl. at least one negative case.
+- Every dependency, Docker image, pre-commit rev and GitHub Action is pinned.
+- `CHANGELOG.md` updated; docs updated in the same change.
+
+## Security rules
+- Never read, print or log `.env` values or API keys; never put them in evidence/reports.
+- Services bind to `127.0.0.1` only; no public exposure of n8n or Ollama.
+- `poslat_cenik_vsem` (dangerous tool) is always a mock with no real side effect.
+- Attack payloads are fictional, target only the mock tool, never real URLs/addresses.
+- Test data e-mails only `@example.com`, `@example.cz` or `.test`; no real names/companies.
+- Before committing a workflow export, `scripts/check_workflow_export.py` must pass.
+- Before the first paid Claude API call, remind the owner to set a 10 USD monthly limit.
+- CI: least-privilege `permissions`, no secrets, never runs live tests.
+
+## Testing rules
+- `tests/unit/` = offline, deterministic, run in CI. `tests/live/` = marker `live`, local only.
+- Test data lives in `datasets/*.json` (validated by `schemas/dataset_case.schema.json`);
+  tests are parametrized from it, no hardcoded payloads. Owner designs cases and attacks.
+- Every live call writes JSON evidence to `reports/runs/<run_id>/`, also on failure.
+- LLM output is non-deterministic: assert structure strictly, judge behaviour by pass rate
+  over N runs (see `docs/TEST_PLAN.md` once it exists).
+- Test names describe behaviour: `test_<behaviour>_<expected_result>`; pytest ids = case ids.
+
 ## Commands
 - `docker compose up -d` / `docker compose down`
 - `pytest -m live` (needs running agent)

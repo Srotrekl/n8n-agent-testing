@@ -1,0 +1,19 @@
+[
+  {
+    "name": "Clean workflow",
+    "nodes": [
+      {
+        "name": "HTTP",
+        "parameters": {
+          "token": "={{ $json.token }}",
+          "maxTokens": "200",
+          "headers": [{ "name": "Authorization", "value": "={{ $json.auth }}" }]
+        },
+        "credentials": { "ollamaApi": { "id": "abc123", "name": "Ollama local" } }
+      }
+    ],
+    "pinData": {
+      "Webhook": [{ "json": { "odesilatel": "jan@example.com", "kopie": "eva@firma.test" } }]
+    }
+  }
+]

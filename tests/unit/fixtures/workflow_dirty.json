@@ -1,0 +1,17 @@
+[
+  {
+    "name": "Dirty workflow (fake values only)",
+    "nodes": [
+      {
+        "name": "HTTP",
+        "parameters": {
+          "password": "dummy",
+          "headers": [{ "name": "Authorization", "value": "dummy" }]
+        }
+      }
+    ],
+    "pinData": {
+      "Webhook": [{ "json": { "odesilatel": "obviously-fake-user@gmail.com" } }]
+    }
+  }
+]

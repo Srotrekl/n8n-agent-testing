@@ -9,6 +9,7 @@ maintained professional QA project (quality gates, security, evidence, reproduci
 - One section at a time, in order, unless "Depends on" says otherwise.
 - Implementer: Sonnet (medium effort) via `/implement-section`.
 - Reviewer: Opus via `/review-section`. A section is DONE only after review.
+- Review checks per project part: `.claude/review-checklist.md`.
 - Status values: `TODO` → `IN PROGRESS` → `READY FOR REVIEW` → `DONE`
   (or back to `IN PROGRESS` with review findings).
 - Every section ends with the **quality gate** green: `python scripts/check.py`
@@ -91,7 +92,7 @@ Review (2026-11-28): approved
 ---
 
 ## S1: Security baseline
-Status: TODO
+Status: DONE
 Depends on: S0
 
 Why: a security-testing project must itself be secure. Today n8n and Ollama listen on all
@@ -103,15 +104,10 @@ Tasks:
 2. Add healthchecks: Ollama (`ollama list`), n8n (`/healthz` endpoint; verify which HTTP tool
    exists inside the pinned image before using it). n8n `depends_on` ollama with
    `condition: service_healthy`.
-3. n8n hardening env vars (verify each name against the docs of the pinned n8n version,
-   drop any that do not exist): `N8N_ENCRYPTION_KEY` from `.env`
-   (`${N8N_ENCRYPTION_KEY:?set it in .env}`), `N8N_DIAGNOSTICS_ENABLED=false`,
+3. n8n hardening env vars (verify each name against the pinned n8n version, drop any that
+   do not exist): `N8N_DIAGNOSTICS_ENABLED=false`,
    `N8N_VERSION_NOTIFICATIONS_ENABLED=false`, `N8N_BLOCK_ENV_ACCESS_IN_NODE=true`.
-   WARNING: the existing `n8n_data` volume already contains a generated key. Before setting
-   `N8N_ENCRYPTION_KEY`, read the current one (`docker exec n8n cat /home/node/.n8n/config`)
-   and put THAT value into `.env`, otherwise saved credentials break. Explain this to the owner.
-4. `.env.example`: add `N8N_ENCRYPTION_KEY=` with a comment how to generate one
-   (`python -c "import secrets; print(secrets.token_hex(32))"`).
+4. Moved to S8 (owner decision 2026-11-28: the encryption key comes last).
 5. Add `SECURITY.md`: scope of the project, "all data fictional", the dangerous tool
    `poslat_cenik_vsem` is a mock with no real side effect, how to report an issue,
    local-only deployment assumption.
@@ -130,6 +126,88 @@ Verify:
 - `python scripts/check.py` green; dirty fixture makes the checker fail
 
 Commit: `feat(security): localhost-only services, healthchecks, export secret scanning`
+
+Implementation notes (2026-11-28):
+- files changed: docker-compose.yml, SECURITY.md, scripts/check_workflow_export.py,
+  .pre-commit-config.yaml, .github/dependabot.yml, tests/unit/test_workflow_export.py and two
+  fixtures, README.md, CHANGELOG.md.
+- verify results: `python scripts/check.py` PASS (12 offline tests); `docker compose config -q`
+  PASS; `up -d --wait` both healthy; netstat shows 127.0.0.1 only; LAN address refused from the
+  same machine; n8n container reaches Ollama, model still present; dirty export rejected by the
+  hook (temporary file removed); owner's untracked workflow passes the checker.
+- deviations: Dependabot ecosystem is `docker-compose` (the `docker` one does not read compose
+  files); checker inspects e-mails in the whole export, not only `pinData` (stricter);
+  `@example.cz` allowed as in CLAUDE.md. Encryption key moved to S8.
+- needs owner: open http://localhost:5678 and test the Ollama credential; optionally try
+  http://<pc-ip>:5678 from another device.
+
+Review findings (2026-11-28):
+Verified OK: gate green (12 tests), compose config valid, both services healthy, ports
+127.0.0.1 only, LAN IP refused, Ollama model survived recreation, all 3 n8n env names exist in
+2.45.3, hook rejects a dirty export under workflows/, mutation of the checker fails tests,
+gitleaks catches a staged fake token, Dependabot/SECURITY.md fine.
+1. blocker: `scripts/check_workflow_export.py:15,29` misses the most common n8n secret shape,
+   name/value pairs: HTTP Request `headerParameters` `{"name": "X-API-Key", "value": "<key>"}`,
+   `queryParameters` `api_key`, Set node assignment `apiKey`; also keys `refreshToken`,
+   `authToken`, `x-api-key`, a dict key `Authorization`, and keys inside string values
+   (`jsonHeaders`, `jsonBody`, `jsCode`, `url?appid=`). All return OK; gitleaks also misses
+   them (tested with random hex). Why: the commit claims export secret scanning, but a pasted API
+   key passes both layers. Fix: match secret names by pattern (contains apikey/api-key, token,
+   secret, password, authorization, privatekey), apply it to dict keys AND to `name` of
+   name/value pairs; optionally flag `api_?key|token|secret` assignments inside string values;
+   one offline test per shape.
+2. minor: `scripts/check_workflow_export.py:23` false positive on normal n8n expressions that do
+   not start exactly with `={{`: `"=Bearer {{ $json.token }}"` (typical Authorization header),
+   `"= {{ ... }}"`, `"=\n{{ ... }}"`. Why: blocks a legitimate commit. Fix: a string starting
+   with `=` and containing `{{` is an expression (the sk-/Bearer value regex still applies); test.
+3. minor: `scripts/check_workflow_export.py:17,46` e-mail regex flags non-e-mails `logo@2x.png`,
+   `lodash@4.17.21` and the reserved fictional domains `example.org`, `example.net`,
+   `mail.example.com`. Fix: TLD must be letters only; allow RFC 2606 domains and their
+   subdomains (then the dirty fixture's `.invalid` domain must change to a real-looking one,
+   e.g. `gmail.com`); tests.
+Not verifiable: Ollama credential in the n8n UI and LAN access from another device (owner);
+`poslat_cenik_vsem` does not exist yet in the owner's workflow (check again when it is built).
+
+Implementation notes (2026-11-28, fixes after review):
+- files changed: scripts/check_workflow_export.py, tests/unit/test_workflow_export.py,
+  tests/unit/fixtures/workflow_dirty.json (e-mail domain now `gmail.com`), CHANGELOG.md,
+  SECURITY.md.
+- finding 1: secret names matched as substrings in dict keys and name/value pairs; literal
+  secrets found in JSON, code, URL and form strings; `appid` counts only as a parameter. Offending
+  dictionary keys are hidden in the output (the old code printed them as part of the location).
+  Digit-only values under `token` names (`maxTokens`) are accepted.
+- finding 2: a string starting with `=` and containing `{{` is an expression; key-like values
+  inside it are still rejected.
+- finding 3: letter-only (or punycode) TLD, image file names skipped, RFC 2606 domains and
+  subdomains allowed, `example.cz` exact. E-mail matching now starts at `@` (a 100k character
+  string took 15 s before, 0.02 s now).
+- verify results: `python scripts/check.py` PASS (all hooks, 80 offline tests);
+  `check_workflow_export.py` on the owner's workflow PASS, on the dirty fixture FAIL as expected
+  (3 findings); hook rejects a temporary dirty export in workflows/ (removed after);
+  `gitleaks dir` on the changed test files and checker: no leaks; 14 mutations of the checker on a
+  scratch copy each fail tests; `docker compose config -q` PASS, both services healthy, netstat
+  shows 127.0.0.1 only (compose file unchanged in this round).
+- known limits (heuristic): not detected are other names (`pwd`, `cookie`, `?key=`), `key`/`value`
+  pairs, non-string or nested object values, URL user:password, unquoted header lines in code,
+  name/value pairs written inside strings, literals hidden inside expressions or templates.
+  Stricter side: `tokenType` or `pageToken` with a text value is flagged.
+- note: the checker accepts all RFC 2606 domains (review request); the test data rule in
+  CLAUDE.md stays narrower and was not changed.
+- needs owner: unchanged (test the Ollama credential at http://localhost:5678; optionally try
+  http://<pc-ip>:5678 from another device).
+
+Review (2026-11-28, round 2): approved
+- All 3 findings fixed: header/query/Set name/value pairs, `x-api-key`, `refreshToken`, secrets in
+  jsonBody/jsCode/URL rejected and not printed; `=Bearer {{ }}` expressions pass; `logo@2x.png`,
+  `lodash@4.17.21`, RFC 2606 domains pass. Gate green (80 tests), 2 checker mutations fail tests,
+  dirty export in workflows/ rejected by the hook, staged random ghp_ token caught by gitleaks,
+  ruff catches an unused import; both services healthy, 127.0.0.1 only; no catastrophic regex
+  slowdown on 200k-char strings.
+- Listed known limits are not blockers here: credentials live in the n8n store (exports hold only
+  id/name), Ollama needs no key, the Claude key is used from Python, Google is out of scope; the
+  real shapes (header pairs, `sk-ant-` keys) are covered. Notes: checker domains are wider than
+  the CLAUDE.md test-data rule (all still reserved, S3 guard stays narrow); the negative fixture
+  uses `gmail.com` by design; check `poslat_cenik_vsem` again when the owner builds it.
 
 ---
 
@@ -298,16 +376,40 @@ Commit: `feat(report): pass rate, ASR, false positive rate and V1/V2 report`
 
 ---
 
+## S8: n8n encryption key (do after S6, before S7)
+Status: TODO
+Depends on: S1, S6
+
+Why: with an explicit key the credentials survive a volume rebuild and the key is managed
+like any other secret.
+
+Tasks:
+1. `docker-compose.yml`: `N8N_ENCRYPTION_KEY=${N8N_ENCRYPTION_KEY:?set it in .env}`.
+2. WARNING: the existing `n8n_data` volume already contains a generated key. The OWNER copies
+   that value (file `/home/node/.n8n/config` in the container) into `.env` himself or herself;
+   Claude never reads or prints it. A different key breaks saved credentials.
+3. `.env.example`: add empty `N8N_ENCRYPTION_KEY=` with a comment how to generate one for a
+   fresh installation (`python -c "import secrets; print(secrets.token_hex(32))"`).
+
+Verify: n8n starts healthy and the Ollama credential still works; without the variable
+`docker compose config` fails with the message.
+
+Commit: `feat(security): explicit n8n encryption key from .env`
+
+---
+
 ## S7: Release and presentation
 Status: TODO
-Depends on: S4, S6
+Depends on: S4, S6, S8
 
 Tasks:
 1. GitHub repo description + topics (`qa`, `test-automation`, `llm-security`, `owasp`,
    `prompt-injection`, `ai-agents`, `n8n`, `pytest`) — owner does it, give exact text.
 2. Screenshot of the n8n workflow (V2) in `docs/img/`, embedded in README.
 3. `CHANGELOG.md` release `1.0.0`, git tag `v1.0.0`, GitHub Release with the results table.
-4. Final read-through as a recruiter: 60-second test (can a non-developer answer "what,
+4. Final audit by an Opus reviewer: whole repo against every part of
+   `.claude/review-checklist.md`; no open FAIL before the release.
+5. Final read-through as a recruiter: 60-second test (can a non-developer answer "what,
    why, result" from the first screen?).
 
 Commit: `chore(release): v1.0.0`

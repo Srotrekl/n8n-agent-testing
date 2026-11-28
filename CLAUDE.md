@@ -21,9 +21,13 @@ Full brief: `.claude/PROJECT_BRIEF.md`.
 ## Improvement plan workflow
 - Plan: `.claude/plans/improvement-plan.md` (sections S0–S7, status per section).
 - Sonnet implements with `/implement-section`, Opus verifies with `/review-section`.
-- When a section reaches `READY FOR REVIEW`, the implementer starts a reviewer subagent on Opus
-  (owner's standing request, 2026-11-28) that follows `.claude/skills/review-section/SKILL.md`.
+- The owner does not switch models (standing request, 2026-11-28). The main session only
+  orchestrates: it starts a Sonnet subagent that implements per `implement-section`, then an
+  Opus subagent that reviews per `review-section`. Returned findings go back to a Sonnet
+  subagent automatically; after 3 rounds without approval, stop and ask the owner.
+  The owner gets one Czech summary per section and decides about the commit.
 - One section per session turn; stop at `READY FOR REVIEW`. Only review sets `DONE`.
+- Review checks per project part: `.claude/review-checklist.md`.
 - Owner commits after approval; Claude never commits or pushes unless asked.
 
 ## Quality gate (Definition of Done for any change)

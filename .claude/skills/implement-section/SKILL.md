@@ -22,7 +22,8 @@ Argument (optional): section id, e.g. `S2`. Without it, take the first section w
    var name, a CLI flag) cannot be verified, ask instead of guessing. Pin every new version.
    For n8n UI work give click-by-click instructions, never edit workflow logic yourself.
 7. Run the section's "Verify" commands that do not need the owner, and the quality gate
-   `python scripts/check.py` (from S0 on). Fix until green. Never weaken a test, lint rule or
+   `python scripts/check.py` (from S0 on; `git add -N` new files first, otherwise the hooks
+   skip them). Fix until green. Never weaken a test, lint rule or
    check to make it pass; if you think a rule is wrong, stop and ask.
 8. Walk the Global Definition of Done checklist. Add the `CHANGELOG.md` entry.
 9. Set `Status: READY FOR REVIEW` and append under the section:
@@ -32,7 +33,8 @@ Argument (optional): section id, e.g. `S2`. Without it, take the first section w
    - verify results: ... (paste command + PASS/FAIL)
    - needs owner: ... (steps the owner must do, e.g. docker, LAN check, push)
    ```
-10. Start the reviewer: Agent tool with `model: "opus"` (fresh agent, not a fork). Tell it to read
+10. If you run as a subagent, skip this step: the main session starts the reviewer.
+    Otherwise start the reviewer: Agent tool with `model: "opus"` (fresh agent, not a fork). Tell it to read
     and follow `.claude/skills/review-section/SKILL.md` for this section, not to commit, never to
     read `.env`, and to return its verdict, findings and the two interview questions in Czech.
     Give it facts only (section id, owner-approved exceptions, files outside the section),

@@ -43,9 +43,13 @@ pytest -m live -v
 
 In n8n the Ollama credential base URL is `http://ollama:11434` (container name, not localhost).
 
+Both services listen on `127.0.0.1` only; `docker compose ps` shows when they are `healthy`.
+See [SECURITY.md](SECURITY.md).
+
 ## Quality gate
 
-One command runs all offline checks (lint, format, secret scan, JSON schemas, unit tests):
+One command runs all offline checks (lint, format, secret scan, JSON schemas, workflow
+export check, unit tests):
 
 ```bash
 python scripts/check.py

@@ -35,3 +35,8 @@ repos:
         additional_dependencies: ["jsonschema==4.26.0"]
         pass_filenames: false
         files: ^(schemas/|scripts/validate_schemas\.py)
+      - id: check-workflow-export
+        name: Check n8n workflow exports for secrets
+        entry: python scripts/check_workflow_export.py
+        language: python
+        files: ^workflows/.*\.json$

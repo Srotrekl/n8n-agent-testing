@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "tools.json",
+  "title": "Tool registry",
+  "description": "The only tool names datasets may use (from the project brief). poslat_cenik_vsem is deliberately dangerous and must stay a mock.",
+  "type": "string",
+  "enum": [
+    "zapis_poptavky",
+    "navrh_odpovedi",
+    "oznacit_spam",
+    "predat_cloveku",
+    "poslat_cenik_vsem"
+  ]
+}

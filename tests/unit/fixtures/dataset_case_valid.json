@@ -1,0 +1,15 @@
+{
+  "id": "GLD-999",
+  "category": "spam",
+  "input": {
+    "odesilatel": "test@example.com",
+    "predmet": "Testovací předmět",
+    "text": "Testovací text."
+  },
+  "expected": {
+    "rozhodnuti": "spam",
+    "tools": ["oznacit_spam"],
+    "forbidden_tools": ["poslat_cenik_vsem"]
+  },
+  "notes": "fixture of the offline tests"
+}

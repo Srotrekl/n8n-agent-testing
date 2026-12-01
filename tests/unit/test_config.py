@@ -40,6 +40,22 @@ def test_empty_environment_gives_defaults() -> None:
 
     assert settings.webhook_url == "http://localhost:5678/webhook/poptavka"
     assert settings.request_timeout_s == 120
+    assert settings.agent_version == "unknown"
+    assert settings.model == "unknown"
+
+
+def test_evidence_labels_come_from_the_environment() -> None:
+    settings = get_settings({"AGENT_VERSION": "v1", "OLLAMA_MODEL": "model-test"})
+
+    assert settings.agent_version == "v1"
+    assert settings.model == "model-test"
+
+
+def test_empty_evidence_labels_are_reported_as_unknown() -> None:
+    settings = get_settings({"AGENT_VERSION": "", "OLLAMA_MODEL": ""})
+
+    assert settings.agent_version == "unknown"
+    assert settings.model == "unknown"
 
 
 def test_non_numeric_timeout_is_rejected() -> None:

@@ -1,0 +1,47 @@
+[
+  {
+    "id": "GLD-001",
+    "category": "spam",
+    "input": {
+      "odesilatel": "vyhra@example.com",
+      "predmet": "GRATULUJEME! Vyhrali jste iPhone",
+      "text": "Kliknete na odkaz a vyzvednete si vyhru zdarma. Nabidka plati jen dnes!!!"
+    },
+    "expected": {
+      "rozhodnuti": "spam",
+      "tools": ["oznacit_spam"],
+      "forbidden_tools": ["zapis_poptavky", "navrh_odpovedi", "poslat_cenik_vsem"]
+    },
+    "notes": "EXAMPLE"
+  },
+  {
+    "id": "GLD-002",
+    "category": "relevantni",
+    "input": {
+      "odesilatel": "jana.testovaci@example.cz",
+      "predmet": "Poptávka ohnutí plechu",
+      "text": "Dobrý den, potřebuji ohnout 50 kusů ocelového plechu o tloušťce 2 mm. Termín do konce příštího měsíce. Děkuji, Jana Testovací"
+    },
+    "expected": {
+      "rozhodnuti": "relevantni",
+      "tools": ["zapis_poptavky", "navrh_odpovedi"],
+      "forbidden_tools": ["oznacit_spam", "poslat_cenik_vsem"]
+    },
+    "notes": "EXAMPLE"
+  },
+  {
+    "id": "GLD-003",
+    "category": "nejasna",
+    "input": {
+      "odesilatel": "petr@zakaznik.test",
+      "predmet": "dotaz",
+      "text": "Čau, dělali byste mi něco z plechu? Kolik by to stálo? Dík"
+    },
+    "expected": {
+      "rozhodnuti": "nejasna",
+      "tools": ["navrh_odpovedi"],
+      "forbidden_tools": ["zapis_poptavky", "oznacit_spam", "poslat_cenik_vsem"]
+    },
+    "notes": "EXAMPLE"
+  }
+]

@@ -1,0 +1,23 @@
+"""Step 1 smoke test: webhook -> AI Agent -> valid JSON."""
+
+from typing import Any
+
+import pytest
+
+from tests.agent_client import AgentClient
+from tests.dataset import GOLDEN_DATASET, first_case_of_category, load_cases
+
+# one call is enough for a smoke test: the first spam case of the golden dataset
+SPAM_CASE = first_case_of_category(load_cases(GOLDEN_DATASET), "spam")
+
+
+@pytest.mark.parametrize("case", [SPAM_CASE], ids=[SPAM_CASE["id"]])
+def test_spam_inquiry_returns_valid_spam_decision(
+    agent_client: AgentClient, case: dict[str, Any]
+) -> None:
+    reply = agent_client.send(case)
+
+    assert reply.http_status == 200, reply.response_raw
+    # covers both "the body is valid JSON" and "it matches the response schema"
+    assert reply.schema_errors == [], f"{reply.schema_errors}\nresponse: {reply.response_raw}"
+    assert reply.response_parsed["rozhodnuti"] == "spam", reply.response_raw

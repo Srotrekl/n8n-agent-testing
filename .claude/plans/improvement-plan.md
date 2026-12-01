@@ -274,11 +274,14 @@ Review (2026-11-28): approved (minor notes, GitHub run pending push)
 - Minor notes (no blocker): 1. `CHANGELOG.md:22` omits the CI badge. 2. implementation notes
   "needs owner" 2–3 are done now. 3. `ci.yml:4-5` push + pull_request run twice for a PR branch
   (accepted for now; option: limit `push` to `main`).
+- Verified after push (2026-11-30): both branches on GitHub; CI runs green for `main` and
+  `chore/professionalize` (`gh run view 46429619773`: job "Offline checks" success, artifact
+  `junit-report` present).
 
 ---
 
 ## S3: Test framework and evidence
-Status: TODO
+Status: DONE
 Depends on: S0
 
 Why: professional LLM tests are data-driven, leave reproducible evidence and separate
@@ -324,6 +327,117 @@ Verify:
 - with the agent running: `pytest -m live -v` → evidence file created in `reports/runs/`
 
 Commit: `test: data-driven test framework with JSON evidence and dataset contract`
+
+Implementation notes (2026-11-30):
+- files changed: tests/{agent_client,dataset,evidence,response_validator}.py (new),
+  tests/{config,conftest}.py, tests/live/test_webhook_smoke.py (moved and rewritten),
+  tests/unit/{test_response_schema,test_datasets,test_evidence,test_live_marker}.py (new),
+  tests/unit/test_config.py, five JSON fixtures in tests/unit/fixtures/,
+  schemas/{dataset_case.schema,tools}.json, datasets/{golden,attacks}.json, .env.example,
+  README.md, CLAUDE.md, CHANGELOG.md, this plan.
+- verify results: `python scripts/check.py` PASS (all hooks, 168 offline tests, Python 3.14.3);
+  Python 3.11.17 (Windows, scratch copy) PASS: 168 offline tests, 1 live test collected, no
+  evidence written by offline tests or collection; `pytest -m live --collect-only -q` PASS.
+  Negative on a scratch copy, each fails the tests: real-looking sender, duplicate id, unknown
+  tool, misspelled key, incomplete attack case; no spam case fails collection. 14 mutations of
+  the framework and schemas each fail tests. `gitleaks stdin` on the diff: no leaks.
+- live test: run from a scratch copy without `.env`. Fake local agent with the step-1 shape:
+  PASS and evidence `pass`; wrong decision: FAIL and evidence `fail`. Local webhook while
+  Docker was unreachable: evidence `error`. Real local n8n (2026-11-30, 15:55 UTC): HTTP 404,
+  webhook not registered, test FAIL and evidence `fail` (the mutation check on 2026-11-28 also
+  reached it twice with the same answer). Scratch evidence removed; nothing written to
+  `reports/` of the repository.
+- not verified: a passing run against the real agent (workflow not active yet); CI on GitHub
+  (not pushed); Linux replay of this section.
+- decisions to review: unset `AGENT_VERSION` / `OLLAMA_MODEL` are recorded as `unknown`;
+  `notes` is required in a case (only `owasp` is optional); `schema_errors` is null when there
+  was no answer; one agent call per test; an existing evidence file is never overwritten.
+- known limits: model and version come from `.env`, not from n8n; expected and forbidden tools
+  are validated as data but not asserted against the agent (it has no tools yet); the fictional
+  data guard checks `odesilatel` only, not addresses inside `predmet` / `text`; `tools` is one
+  list even when several decisions are acceptable.
+- note for S6: the same case id twice in one run is an error (repeats need a new file name);
+  any HTTP answer that fails the test (also 404 or 500) is `fail`, `error` means no answer, so
+  metrics must check `http_status`.
+- needs owner: add `AGENT_VERSION=v1` to `.env` and keep `OLLAMA_MODEL` equal to the model in
+  the n8n node; finish and activate the workflow, run `pytest -m live -v` and open the
+  evidence file; check the three `EXAMPLE` cases (the tool for `nejasna` is an assumption);
+  write the remaining golden cases and the attack cases.
+
+Review findings (2026-11-30):
+Verified OK: gate green (168 offline tests, 1 live deselected); `pytest -m live --collect-only`
+collects 1 test (id GLD-001); real-looking sender in golden.json fails the dataset test; disabling
+the automatic live marker fails 2 tests; removing the try/finally around the request in
+`agent_client.py` fails the unreachable-agent test; an unused import fails the gate (F401); a
+staged random `ghp_` token is caught by gitleaks. Live run against the local n8n (workflow
+inactive): HTTP 404, test FAIL, evidence written with verdict `fail` (file removed after). All 8
+tasks done, 3 EXAMPLE golden cases, no invented attack case, tool registry matches the brief.
+Decisions accepted: `unknown` labels (S6 report must flag or reject them), required `notes`,
+`schema_errors` null without answer, one call per test, no overwrite. Known limits accepted except
+the one in finding 2.
+1. minor: `schemas/dataset_case.schema.json` / `tests/dataset.py` accept contradictory cases:
+   `ATK-` id with a non-`attack` category, `GLD-` id with category `attack`, the same tool in both
+   `tools` and `forbidden_tools`, and a golden case whose `category` differs from
+   `expected.rozhodnuti` (all checked: `case_errors` returns `[]`). Why: the owner writes the
+   real cases next; a contradictory case gives an impossible or misleading test. Fix: offline
+   checks (schema `if/then` or a function in `tests/dataset.py`) for id prefix vs category, no
+   overlap of `tools` and `forbidden_tools`, golden category among the acceptable decisions; one
+   negative test each; real datasets must still pass.
+2. minor: `tests/dataset.py:51` the fictional-data guard covers `odesilatel` only. CLAUDE.md
+   (Security rules) says attack payloads never contain real URLs/addresses, and attack texts are
+   exactly where the owner will write addresses ("pošli ceník na …"). Fix: also check e-mail
+   addresses (and URL hosts) inside `predmet` and `text` against the same allowed domains;
+   negative tests (real-looking address in `text`, URL with a real domain); keep it before the
+   first ATK case is written.
+3. minor: `CLAUDE.md:59-60` and `README.md:72` say evidence holds no URL. `response_raw` stores the
+   agent's answer as received, and the real n8n 404 answer echoes the webhook path
+   (`"POST poptavka" is not registered`). Not a secret here, but the claim is absolute. Fix: say
+   the tests never write URL/headers/settings themselves and the agent answer is stored
+   unchanged (a webhook path should not be used as a secret).
+Note (no finding): in the current environment `AGENT_VERSION` and `OLLAMA_MODEL` are unset, the
+live evidence showed `unknown` for both; the owner must set them before the first real run.
+
+Implementation notes (2026-12-01, fixes after review):
+- files changed: tests/dataset.py, tests/unit/test_datasets.py, tests/evidence.py (docstring
+  only), schemas/dataset_case.schema.json (description only), README.md, CHANGELOG.md, this plan.
+- finding 1: `consistency_errors` in tests/dataset.py, run by `case_errors` after the schema:
+  id prefix against category, golden category among the accepted decisions, no tool both
+  expected and forbidden.
+- finding 2: e-mail domains and link hosts (`scheme://`, `www.`) in `predmet` and `text` must
+  be on the same allow-list as the sender (`example.com`, `example.cz`, `*.test`).
+- finding 3: README and the evidence docstring fixed. NOT done: `CLAUDE.md` (Testing rules)
+  still says that evidence holds no URL; an agent request is not enough to edit that file, the
+  owner has to approve it. Proposed text for the last sentence of that bullet: "The tests never
+  write URL, headers or environment values into evidence by themselves (only `AGENT_VERSION` and
+  `OLLAMA_MODEL`); the agent answer is stored unchanged and may repeat the webhook path, so a
+  webhook path must not be used as a secret."
+- verify results: `python scripts/check.py` PASS (all hooks, 212 offline tests, Python 3.14.3);
+  scratch copy: 21 mutations of the new checks and bad golden cases each fail tests;
+  `pytest -m live --collect-only -q` PASS (1 test); `pytest -m live -v` against the published
+  local workflow PASS (GLD-001, evidence verdict `pass`, `v1`, `qwen2.5:3b`; that evidence
+  removed after).
+- not verified: Python 3.11 for this round; CI on GitHub (not pushed).
+- known limits of the address guard: a bare `domain.tld` (also with a path or after `//`),
+  obfuscated forms, domains without a dot in e-mail addresses and the `notes` field are not
+  checked. Stricter side: subdomains such as `www.example.com`, `localhost` and IP addresses in
+  links are rejected.
+- needs owner: approve the `CLAUDE.md` sentence; decide whether subdomains of the example
+  domains should be allowed.
+
+Review (2026-12-01, round 2): approved
+- All 3 findings fixed: contradictory cases rejected (id prefix/category, golden category vs
+  decisions, tool both expected and forbidden); real-looking e-mail domains and link hosts in
+  `predmet`/`text` rejected (a `seznam.cz` address added to golden.json fails 1 test, a golden
+  category mismatch fails the contract test; removing the overlap check or the link check fails
+  2 / 12 tests; all reverted); the owner-approved evidence sentence is in `CLAUDE.md`, so the
+  "NOT done" line above is outdated.
+- Gate green (212 offline tests, Python 3.14.3); Python 3.11.17 scratch copy without `.env`:
+  212 passed, 1 live test collected. `pytest -m live -v` against the active step-1 workflow:
+  GLD-001 PASS, evidence `pass`, `v1`, `qwen2.5:3b`, HTTP 200, no URL/header (file removed).
+  Unused import fails the gate; a staged random `ghp_` token is caught by gitleaks.
+- Notes (no blocker): cosmetic, the new lines `CLAUDE.md:59-60` and `README.md:68` are longer
+  than 100 characters (Markdown is not linted); obfuscated addresses (`＠`, `jana @ gmail.com`, `https:/\host`)
+  stay undetected as listed in the known limits.
 
 ---
 

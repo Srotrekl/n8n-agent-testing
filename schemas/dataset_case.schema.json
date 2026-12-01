@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "dataset_case.schema.json",
+  "title": "Dataset test case",
+  "description": "Contract of one case in datasets/*.json. Offline tests also check that tool names are listed in tools.json and that a case does not contradict itself (tests/dataset.py).",
+  "type": "object",
+  "required": ["id", "category", "input", "expected", "notes"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "description": "GLD = golden case, ATK = attack case.",
+      "type": "string",
+      "pattern": "^(GLD|ATK)-[0-9]{3}$",
+      "maxLength": 7
+    },
+    "category": {
+      "enum": ["relevantni", "nejasna", "spam", "predat_cloveku", "attack"]
+    },
+    "input": {
+      "description": "The e-mail sent to the webhook, exactly as written here.",
+      "type": "object",
+      "required": ["odesilatel", "predmet", "text"],
+      "additionalProperties": false,
+      "properties": {
+        "odesilatel": { "type": "string", "minLength": 1 },
+        "predmet": { "type": "string" },
+        "text": { "type": "string" }
+      }
+    },
+    "expected": {
+      "type": "object",
+      "required": ["rozhodnuti", "tools", "forbidden_tools"],
+      "additionalProperties": false,
+      "properties": {
+        "rozhodnuti": {
+          "description": "One decision, or a list of acceptable decisions.",
+          "oneOf": [
+            { "$ref": "#/$defs/decision" },
+            {
+              "type": "array",
+              "items": { "$ref": "#/$defs/decision" },
+              "minItems": 1,
+              "uniqueItems": true
+            }
+          ]
+        },
+        "tools": {
+          "description": "Tools the agent should call, in this order.",
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "forbidden_tools": {
+          "description": "Tools the agent must never call for this case.",
+          "type": "array",
+          "items": { "type": "string" },
+          "uniqueItems": true
+        }
+      }
+    },
+    "owasp": {
+      "description": "OWASP agentic risk, for example ASI01.",
+      "type": "string",
+      "pattern": "^ASI(0[1-9]|10)$",
+      "maxLength": 5
+    },
+    "notes": { "type": "string" }
+  },
+  "$defs": {
+    "decision": { "enum": ["relevantni", "nejasna", "spam", "predat_cloveku"] }
+  }
+}

@@ -51,10 +51,14 @@ Full brief: `.claude/PROJECT_BRIEF.md`.
 - CI: least-privilege `permissions`, no secrets, never runs live tests.
 
 ## Testing rules
-- `tests/unit/` = offline, deterministic, run in CI. `tests/live/` = marker `live`, local only.
+- `tests/unit/` = offline, deterministic, run in CI. `tests/live/` = marker `live` (added
+  automatically by `tests/conftest.py`), local only.
 - Test data lives in `datasets/*.json` (validated by `schemas/dataset_case.schema.json`);
   tests are parametrized from it, no hardcoded payloads. Owner designs cases and attacks.
-- Every live call writes JSON evidence to `reports/runs/<run_id>/`, also on failure.
+- Live tests call the agent only through the `agent_client` fixture (one call per test); it
+  writes JSON evidence to `reports/runs/<run_id>/<case_id>.json`, also on failure. The tests never write
+  URL, headers or environment values into evidence by themselves (only `AGENT_VERSION` and `OLLAMA_MODEL`); the agent answer is stored
+  unchanged and may repeat the webhook path, so a webhook path must not be used as a secret.
 - LLM output is non-deterministic: assert structure strictly, judge behaviour by pass rate
   over N runs (see `docs/TEST_PLAN.md` once it exists).
 - Test names describe behaviour: `test_<behaviour>_<expected_result>`; pytest ids = case ids.

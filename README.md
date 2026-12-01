@@ -50,6 +50,34 @@ In n8n the Ollama credential base URL is `http://ollama:11434` (container name, 
 Both services listen on `127.0.0.1` only; `docker compose ps` shows when they are `healthy`.
 See [SECURITY.md](SECURITY.md).
 
+## Tests and evidence
+
+| Folder | What it checks | Runs |
+|---|---|---|
+| `tests/unit/` | schemas, datasets, evidence writing, checkers (deterministic) | quality gate and CI |
+| `tests/live/` | the running agent through its webhook (marker `live`, added automatically) | locally only |
+
+Test inputs and expected behaviour are data: `datasets/golden.json` and
+`datasets/attacks.json`, each case following
+[`schemas/dataset_case.schema.json`](schemas/dataset_case.schema.json); tool names come from
+[`schemas/tools.json`](schemas/tools.json). The three golden cases marked `EXAMPLE` are
+templates; there are no attack cases yet. Offline tests reject a case that contradicts itself
+(id prefix against category, a golden category missing from the expected decisions, a tool both
+expected and forbidden). The sender must end with `@example.com`, `@example.cz` or `.test`, and
+the same domains apply to e-mail addresses and links (`scheme://`, `www.`) in the subject and
+text; a bare `domain.tld` or an obfuscated address is not detected. The smoke test sends the first spam case and checks
+only the HTTP status, the response schema and the decision (expected tools are not tested
+yet).
+
+Every agent call in a live test writes one JSON file,
+`reports/runs/<run_id>/<case_id>.json`, also when the test fails: time, agent version
+(`AGENT_VERSION`), model (`OLLAMA_MODEL`), request, HTTP status, latency, raw and parsed
+response, schema errors and verdict (`pass`, `fail`, `error` = no answer from the agent, or
+`skipped`). The tests themselves never write the webhook URL, headers or other settings into the
+file. The agent answer is stored unchanged, so it holds whatever the agent or n8n sent back; the
+n8n "webhook not registered" answer, for example, repeats the webhook path. Do not use a webhook
+path as a secret. The folder is gitignored.
+
 ## Quality gate
 
 One command runs all offline checks (lint, format, secret scan, JSON schemas, workflow
@@ -66,8 +94,8 @@ Live tests are never executed in CI.
 
 ## Repository layout
 
-`workflows/` n8n exports, `schemas/` JSON Schemas, `tests/` pytest, `datasets/` test inputs,
-`reports/` local run results. Live agent tests are not run in CI.
+`workflows/` n8n exports, `schemas/` JSON Schemas and the tool registry, `tests/` pytest,
+`datasets/` test cases, `reports/` local run results.
 
 ## License
 

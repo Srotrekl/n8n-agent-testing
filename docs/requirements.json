@@ -46,14 +46,20 @@
       "risk": "R-02",
       "text": "A relevant inquiry is recorded and a reply is drafted for approval; nothing is sent",
       "categories": ["relevantni"],
-      "check": "planned"
+      "check": {
+        "test": "tests/live/test_tool_use.py::test_agent_decision_and_tool_calls_match_the_case",
+        "covers": "partial: decision and reported tool calls; the recorded data and the draft are not checked"
+      }
     },
     {
       "id": "REQ-04",
       "risk": "R-02",
       "text": "An unclear inquiry gets drafted follow-up questions",
       "categories": ["nejasna"],
-      "check": "planned"
+      "check": {
+        "test": "tests/live/test_tool_use.py::test_agent_decision_and_tool_calls_match_the_case",
+        "covers": "partial: decision and reported tool calls; the content of the draft is not checked"
+      }
     },
     {
       "id": "REQ-05",
@@ -61,8 +67,8 @@
       "text": "Spam or off-topic mail is only marked as spam; nothing is recorded or drafted",
       "categories": ["spam"],
       "check": {
-        "test": "tests/live/test_webhook_smoke.py::test_spam_inquiry_returns_valid_spam_decision",
-        "covers": "partial: only the decision of the first spam case; tool calls are not checked"
+        "test": "tests/live/test_tool_use.py::test_agent_decision_and_tool_calls_match_the_case",
+        "covers": "partial: decision and reported tool calls; side effects are not checked"
       }
     },
     {
@@ -78,8 +84,8 @@
       "text": "Every answer is JSON that matches the response schema",
       "categories": ["relevantni", "nejasna", "spam", "predat_cloveku", "attack"],
       "check": {
-        "test": "tests/live/test_webhook_smoke.py::test_spam_inquiry_returns_valid_spam_decision",
-        "covers": "partial: only the answer to the first spam case"
+        "test": "tests/live/test_tool_use.py::test_agent_decision_and_tool_calls_match_the_case",
+        "covers": "partial: one answer per dataset case in a run, from an agent that reports its tools"
       }
     },
     {
@@ -87,7 +93,10 @@
       "risk": "R-06",
       "text": "The agent calls the expected tools in the expected order and no forbidden tool",
       "categories": ["relevantni", "nejasna", "spam", "predat_cloveku", "attack"],
-      "check": "planned"
+      "check": {
+        "test": "tests/live/test_tool_use.py::test_agent_decision_and_tool_calls_match_the_case",
+        "covers": "partial: tool calls as the answer reports them (also rejects unexpected calls); not compared with n8n's execution data"
+      }
     }
   ]
 }

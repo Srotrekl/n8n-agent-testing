@@ -34,8 +34,12 @@ def _case(case_id: str, category: str) -> dict[str, Any]:
     return case | {"id": case_id, "category": category, "notes": "test"}
 
 
-# the committed model names a live check for requirements that cover spam, so they need a case
-SPAM = [_case("GLD-001", "spam")]
+# the committed model names a live check for requirements of these categories, so each needs a case
+CHECKED_CASES = [
+    _case("GLD-001", "spam"),
+    _case("GLD-002", "relevantni"),
+    _case("GLD-003", "nejasna"),
+]
 
 DEMO = {"test": "tests/live/test_demo.py::test_demo", "covers": "decision only"}
 
@@ -134,7 +138,7 @@ def test_case_of_a_category_without_requirement_is_reported() -> None:
     for req in model["requirements"]:
         req["categories"] = [c for c in req["categories"] if c != "attack"] or ["spam"]
 
-    errors = model_errors(model, [*SPAM, _case("ATK-001", "attack")])
+    errors = model_errors(model, [*CHECKED_CASES, _case("ATK-001", "attack")])
 
     assert errors == ["ATK-001: no requirement covers category 'attack'"]
 
@@ -143,21 +147,21 @@ def test_requirement_with_unknown_risk_is_reported() -> None:
     model = _model()
     model["requirements"][0]["risk"] = "R-99"
 
-    assert model_errors(model, SPAM) == ["REQ-01: unknown risk R-99"]
+    assert model_errors(model, CHECKED_CASES) == ["REQ-01: unknown risk R-99"]
 
 
 def test_requirement_with_unknown_category_is_reported() -> None:
     model = _model()
     model["requirements"][0]["categories"] = ["utok"]
 
-    assert model_errors(model, SPAM) == ["REQ-01: unknown dataset category 'utok'"]
+    assert model_errors(model, CHECKED_CASES) == ["REQ-01: unknown dataset category 'utok'"]
 
 
 def test_risk_without_requirement_is_reported() -> None:
     model = _model()
     model["risks"].append({"id": "R-99", "title": "untraced"})
 
-    assert model_errors(model, SPAM) == ["R-99: no requirement"]
+    assert model_errors(model, CHECKED_CASES) == ["R-99: no requirement"]
 
 
 @pytest.mark.parametrize("kind", ["risks", "requirements"])
@@ -165,7 +169,7 @@ def test_duplicate_id_is_reported(kind: str) -> None:
     model = _model()
     model[kind].append(copy.deepcopy(model[kind][0]))
 
-    assert any(error.startswith("duplicate") for error in model_errors(model, SPAM))
+    assert any(error.startswith("duplicate") for error in model_errors(model, CHECKED_CASES))
 
 
 @pytest.mark.parametrize(
@@ -182,21 +186,21 @@ def test_broken_model_value_is_rejected_by_the_schema(section: str, key: str, va
     model = _model()
     model[section][0][key] = value
 
-    assert model_errors(model, SPAM) != []
+    assert model_errors(model, CHECKED_CASES) != []
 
 
 # --- automated checks: a defined case is not a tested requirement -----------------------
 
 
 def test_defined_case_without_check_is_shown_as_planned_and_not_counted() -> None:
-    text = render(_model_with_check("REQ-05", PLANNED), SPAM)
+    text = render(_model_with_check("REQ-05", PLANNED), CHECKED_CASES)
 
     assert _row(text, "REQ-05").endswith(f"| GLD-001 | {HAS_CASES} | {PLANNED} |")
     assert "Requirements with an automated check: 0 of 8" in text
 
 
 def test_check_is_rendered_as_link_with_its_limits_and_counted() -> None:
-    text = render(_model_with_check("REQ-05", DEMO), SPAM)
+    text = render(_model_with_check("REQ-05", DEMO), CHECKED_CASES)
 
     cell = "| [`test_demo`](../tests/live/test_demo.py): decision only |"
     assert _row(text, "REQ-05").endswith(cell)
@@ -211,7 +215,7 @@ def test_check_is_rendered_as_link_with_its_limits_and_counted() -> None:
 def test_existing_live_test_is_accepted_as_check(tmp_path: Path, source: str) -> None:
     model = _model_with_check("REQ-05", DEMO)
 
-    assert model_errors(model, SPAM, _live_test_root(tmp_path, source)) == []
+    assert model_errors(model, CHECKED_CASES, _live_test_root(tmp_path, source)) == []
 
 
 @pytest.mark.parametrize(
@@ -228,7 +232,7 @@ def test_existing_live_test_is_accepted_as_check(tmp_path: Path, source: str) ->
 def test_check_naming_no_test_function_is_reported(tmp_path: Path, source: str) -> None:
     model = _model_with_check("REQ-05", DEMO)
 
-    errors = model_errors(model, SPAM, _live_test_root(tmp_path, source))
+    errors = model_errors(model, CHECKED_CASES, _live_test_root(tmp_path, source))
 
     assert errors == [f"REQ-05: automated check not found: {DEMO['test']}"]
 
@@ -241,7 +245,9 @@ def test_check_of_a_requirement_without_test_case_is_reported(tmp_path: Path) ->
     root = _live_test_root(tmp_path, "def test_demo() -> None: ...\n")
     model = _model_with_check("REQ-01", DEMO)
 
-    assert model_errors(model, SPAM, root) == ["REQ-01: automated check without a test case"]
+    assert model_errors(model, CHECKED_CASES, root) == [
+        "REQ-01: automated check without a test case"
+    ]
 
 
 @pytest.mark.parametrize(
@@ -262,7 +268,7 @@ def test_check_of_a_requirement_without_test_case_is_reported(tmp_path: Path) ->
     ],
 )
 def test_broken_check_is_rejected_by_the_schema(check: Any) -> None:
-    errors = model_errors(_model_with_check("REQ-05", check), SPAM)
+    errors = model_errors(_model_with_check("REQ-05", check), CHECKED_CASES)
 
     assert any(".check" in error for error in errors)
 
@@ -271,14 +277,14 @@ def test_requirement_without_check_field_is_rejected() -> None:
     model = _model()
     del model["requirements"][0]["check"]
 
-    assert any("'check' is a required property" in e for e in model_errors(model, SPAM))
+    assert any("'check' is a required property" in e for e in model_errors(model, CHECKED_CASES))
 
 
 # --- the command line -------------------------------------------------------------------
 
 
 def _paths(tmp_path: Path, attacks: list[Any]) -> dict[str, Path]:
-    datasets = _datasets(tmp_path, SPAM, attacks)
+    datasets = _datasets(tmp_path, CHECKED_CASES, attacks)
     requirements = tmp_path / "requirements.json"
     shutil.copy(REQUIREMENTS, requirements)
     return {"requirements": requirements, "datasets_dir": datasets, "matrix": tmp_path / "T.md"}

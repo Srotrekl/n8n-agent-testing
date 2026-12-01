@@ -443,6 +443,46 @@ def test_node_explicitly_enabled_is_accepted() -> None:
     assert _errors(workflow) == []
 
 
+# --- error handling: a failed run is not answered ---------------------------------------
+
+
+@pytest.mark.parametrize("name", ["AI Agent", "Code"])
+@pytest.mark.parametrize(
+    ("setting", "value"),
+    [
+        ("onError", "continueRegularOutput"),
+        ("onError", "continueErrorOutput"),
+        ("continueOnFail", True),
+        ("alwaysOutputData", True),
+        ("retryOnFail", True),
+    ],
+    ids=[
+        "continue-regular-output",
+        "continue-error-output",
+        "continue-on-fail",
+        "always-output-data",
+        "retry-on-fail",
+    ],
+)
+def test_chain_node_that_hides_a_failed_run_is_rejected(
+    name: str, setting: str, value: str | bool
+) -> None:
+    workflow = _v1()
+    _node(workflow, name)[setting] = value
+
+    assert _errors(workflow) == [f"node '{name}': setting {setting} must keep its default"]
+
+
+@pytest.mark.parametrize("name", ["AI Agent", "Code"])
+def test_error_handling_set_explicitly_to_the_defaults_is_accepted(name: str) -> None:
+    workflow = _v1()
+    _node(workflow, name).update(
+        onError="stopWorkflow", continueOnFail=False, alwaysOutputData=False, retryOnFail=False
+    )
+
+    assert _errors(workflow) == []
+
+
 # --- reading the export -----------------------------------------------------------------
 
 

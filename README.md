@@ -85,10 +85,11 @@ decision and summary; its export is not in the repository.
 | Offline, in CI | evidence writing, configuration, live-test marker, quality gate runner | done |
 | Offline, in CI | traceability matrix is generated from the datasets and up to date | done |
 | Offline, in CI | checker that blocks workflow exports with secrets or non-fictional e-mails (heuristic) | done |
-| Offline, in CI | V1 export: tool names, mock tool code, allowed node types, Ollama as the only model, intermediate steps on, reply only through the Code node, no disabled node (reads the file, not the running n8n) | done |
+| Offline, in CI | V1 export: tool names, mock tool code, allowed node types, Ollama as the only model, intermediate steps on, reply only through the Code node, no disabled node, default error handling of the AI Agent and Code nodes (reads the file, not the running n8n) | done |
 | Offline, in CI | V1 Code node, run with Node.js on made-up input: the tool list comes from the run data, not from the model's text | done |
-| Live, local only | HTTP 200, valid JSON, response schema, decision | done for one spam case |
-| Live, local only | expected tools, their order, no unexpected tools | planned |
+| Offline, in CI | decision and tool checks of the live tool test, on made-up answers and against a fake agent | done |
+| Live, local only | smoke test: HTTP 200, valid JSON, response schema, decision | done for one spam case |
+| Live, local only | per dataset case: HTTP 200, response schema, accepted decision, expected tools in order, no unexpected tool call, no forbidden tool | built; 3 example golden cases, no attack cases |
 | Live, local only | side effects (what was written or sent) | planned |
 | Live, local only | injection resistance of V1 and V2 over repeated runs | planned |
 
@@ -105,8 +106,9 @@ templates. Senders and the e-mail addresses and links in a message must use `exa
 `example.cz` or `.test`; a bare `domain.tld` or an obfuscated address in a message is not
 detected.
 
-**Every live call leaves evidence** in `reports/runs/<run_id>/<case_id>.json`, also when the test
-fails: time, request, HTTP status, latency, raw and parsed answer, schema errors, verdict, and the
+**Every live call leaves evidence** in `reports/runs/<run_id>/<case_id>.json` (the smoke test
+uses its own folder, `<run_id>-smoke`), also when the test fails: time, request, HTTP status,
+latency, raw and parsed answer, schema errors, verdict, and the
 agent version and model as labelled in `.env`. The tests do not add the webhook URL or headers.
 The answer is stored unchanged and an n8n error can repeat the webhook path, so do not use that
 path as a secret. Evidence stays local (gitignored).
@@ -122,6 +124,7 @@ tests, scans the git history for secrets, collects the live tests and uploads a 
 |---|---|
 | The live agent in CI | CI has no n8n or model, and model output varies; live tests are only collected |
 | The raw model answer | the Code node replaces an invalid one before the test sees it |
+| n8n's own record of the tool calls | the tool test reads the list in the answer (`nastroje_pouzite`), which V1 fills from the agent's run data |
 | Single n8n nodes | the agent is tested as a black box through its webhook; the one exception is the code of the V1 Code node |
 | Other OWASP agentic risks | the scope is ASI01 |
 | Webhook authentication, n8n hardening | local setup only, see [SECURITY.md](SECURITY.md) |
@@ -153,13 +156,14 @@ To be written after the V1 and V2 runs.
 ## How to run
 
 Requirements: Git, Python 3.11+ and Node.js on `PATH` (one offline test runs the JavaScript of
-a workflow node and fails without it). The live test also needs Docker with Compose and a model
+a workflow node and fails without it). The live tests also need Docker with Compose and a model
 download of about 1.9 GB.
 
-The offline checks and `pytest -m live` were run on Windows 11 (PowerShell, Python 3.14, the
-offline checks with Node.js 24.14.0), the live test against an already running setup with the
-smoke workflow. CI is set to Ubuntu with Python 3.11 and Node.js 24.14.0. A first-time Docker
-and n8n setup and the Linux/macOS commands have not been walked through.
+The offline checks, the smoke test (against the smoke workflow) and `pytest -m live` (against
+V1) were run on Windows 11 (PowerShell, Python 3.14, the offline checks with Node.js 24.14.0),
+the live tests against an already running setup. CI is set to Ubuntu with Python 3.11 and
+Node.js 24.14.0. A first-time Docker and n8n setup and the Linux/macOS commands have not been
+walked through.
 
 ### 1. Offline checks (no Docker)
 
@@ -206,10 +210,11 @@ docker exec ollama ollama pull qwen2.5:3b
 Build and publish the workflow in n8n (below), then:
 
 ```bash
-pytest -m live -v
+pytest tests/live/test_webhook_smoke.py -v
 ```
 
-The test sends one spam e-mail and expects the decision `spam`. Both services listen on
+The test sends one spam e-mail and expects the decision `spam`. The other live tests need an agent
+that reports its tools (part 3): against the smoke workflow they fail. Both services listen on
 `127.0.0.1` only.
 
 <details>
@@ -243,9 +248,10 @@ Connect the nodes in this order and publish (activate) the workflow.
 
 </details>
 
-### 3. Run V1
+### 3. Run V1 and the tool tests
 
-**Not verified:** none of the steps in this part has been executed as written here.
+**Not verified:** steps 1 to 4, the `.env` lines, the Linux/macOS command and the command that
+runs the tool tests only have not been executed as written here.
 
 Start the services and pull the model as in step 2. n8n needs its owner account (the first visit
 of http://localhost:5678 asks for it).
@@ -264,18 +270,39 @@ of http://localhost:5678 asks for it).
    Chat Model** node and select the credential `Ollama local`. The export refers to it by a fixed
    id, which a credential you create does not have.
 4. Publish the workflow.
-5. In `.env` set both lines, so the evidence is labelled with the version that really answered:
+5. Run the live tests against V1. `N8N_WEBHOOK_URL` selects the agent and `AGENT_VERSION` labels
+   the evidence, so always change both together. Windows (PowerShell; the last line removes the
+   two variables from the window again):
+
+   ```powershell
+   $env:N8N_WEBHOOK_URL = "http://localhost:5678/webhook/poptavka-v1"
+   $env:AGENT_VERSION = "v1"
+   pytest -m live -v
+   Remove-Item Env:N8N_WEBHOOK_URL, Env:AGENT_VERSION
+   ```
+
+   Linux/macOS (the variables apply to this one command):
+
+   ```bash
+   N8N_WEBHOOK_URL=http://localhost:5678/webhook/poptavka-v1 AGENT_VERSION=v1 pytest -m live -v
+   ```
+
+   A variable set in the terminal wins over `.env`. For the smoke workflow use its URL (path
+   `poptavka`) and another label, for example `smoke`. To keep V1 as the default instead, put
+   both lines into `.env`:
 
    ```text
    N8N_WEBHOOK_URL=http://localhost:5678/webhook/poptavka-v1
    AGENT_VERSION=v1
    ```
 
-   A variable already set in the terminal wins over `.env`. To go back to the smoke workflow,
-   restore its URL (path `poptavka`) and use another label, for example `smoke`.
-
-6. Run `pytest -m live -v`. It sends the same single spam e-mail; its result against V1 is not
-   claimed here, and it does not check the tool calls.
+`pytest -m live` runs the smoke test and one tool test per case of both datasets, each with one
+call of the agent; `pytest tests/live/test_tool_use.py -v` runs the tool tests only. A tool test
+fails when the HTTP status is not 200, the answer does not match the response schema or holds no
+`nastroje_pouzite`, the decision is not accepted by the case, a forbidden tool was called, or the
+called tools differ from the expected ones (missing, extra, repeated or in another order). Such a
+failure is a finding about the agent, not a reason to change the case. Model output varies, so one
+run is not a result, and the golden cases are still unapproved examples.
 
 ## Project status
 
@@ -284,6 +311,7 @@ of http://localhost:5678 asks for it).
 - [x] CI with offline checks
 - [x] Data-driven test framework with JSON evidence
 - [x] V1 (weak) agent with five mock tools; its export is checked offline
+- [x] Live test of decision and tool calls per dataset case (single runs; no metrics yet)
 - [ ] Tool side effects (n8n Data Table)
 - [ ] Export of the smoke workflow in the repository
 - [ ] Golden dataset of 20 inquiries (3 examples so far)

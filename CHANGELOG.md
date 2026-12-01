@@ -6,6 +6,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Live test of decision and tool calls for every golden and attack case: accepted decision,
+  expected tools in order, no unexpected or repeated call, no forbidden tool. An answer without
+  `nastroje_pouzite` fails it. The checks live in `tests/tool_assertions.py` with offline tests,
+  and offline tests run the live tests against a fake agent.
+- The V1 export guard rejects non-default error handling on the AI Agent and Code nodes
+  (`onError`, `continueOnFail`, `alwaysOutputData`, `retryOnFail`): a failed run could be
+  answered with an empty or partial tool list.
 - Deliberately weak agent V1 (`workflows/v1_weak.json`, webhook path `poptavka-v1`) with five
   mock tools without side effects. Its answer lists the called tools, taken from the agent's run
   data, and adds name, company, inquiry type and priority.
@@ -16,7 +23,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   the tool list from them, the reply to go only AI Agent -> Code -> Respond to Webhook and no
   node to be disabled. An offline test runs the Code node's JavaScript on made-up input; the
   offline tests therefore need Node.js (CI pins 24.14.0).
-- README: how to run V1 (not verified).
+- README: how to run V1 and the live tests against it (n8n setup steps not verified).
 - Response schema: optional, type-checked `nastroje_pouzite`, `jmeno`, `firma`, `typ_poptavky`
   and `priorita`; an answer without them stays valid.
 - Quality gate `python scripts/check.py` (pre-commit hooks and offline tests).
@@ -58,6 +65,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - CI replaces the schema-only job; outdated runs on the same branch are cancelled.
 - Live tests moved to `tests/live/`. The smoke test takes its input from the golden dataset;
   evidence files replace `reports/smoke_*.txt`.
+- The smoke test writes its evidence to `reports/runs/<run_id>-smoke/`, so that it and the tool
+  test of the same case can run in one session.
+- Traceability: REQ-03, REQ-04, REQ-05, REQ-07 and REQ-08 name the live tool test as their
+  (partial) automated check.
 - README rewritten as a case study: problem, system under test, test strategy, what is not
   tested, planned results, how to run, status, glossary and how AI was used.
 

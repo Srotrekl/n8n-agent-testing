@@ -1,7 +1,8 @@
 """Guard of the weak agent export (workflows/v1_weak.json).
 
 Its tools must stay mocks and its answer must list the called tools from the agent's run data,
-so every node is enabled and the reply goes AI Agent -> Code -> Respond to Webhook.
+so every node is enabled, the reply goes AI Agent -> Code -> Respond to Webhook and the AI Agent
+and Code nodes keep n8n's default error handling.
 Reads the export file only. It cannot see what is published in n8n or where the Ollama
 credential points.
 """
@@ -59,6 +60,15 @@ TOOLS_FROM_RUN_DATA = (
     ".filter((t) => known.includes(t));",
     "nastroje_pouzite: tools,",
 )
+
+# Node settings that let n8n go on after a failed node, or run it again. A setting that is present
+# must hold the value given here, which is n8n's default.
+ERROR_HANDLING_DEFAULTS = {
+    "onError": "stopWorkflow",
+    "continueOnFail": False,  # the older form of onError
+    "alwaysOutputData": False,
+    "retryOnFail": False,
+}
 
 
 def load_workflow(path: Path = V1_EXPORT) -> dict[str, Any]:
@@ -160,6 +170,19 @@ def _chain_errors(workflow: dict[str, Any]) -> list[str]:
     ]
 
 
+def _error_handling_errors(workflow: dict[str, Any]) -> list[str]:
+    """A run that fails after a tool call must not be answered as if it had succeeded.
+
+    The answer would list no tools, or only those of a repeated attempt: an attack looks blocked.
+    """
+    return [
+        f"node '{node['name']}': setting {setting} must keep its default"
+        for node in [*_of_type(workflow, AGENT_TYPE), *_of_type(workflow, CODE_TYPE)]
+        for setting, default in ERROR_HANDLING_DEFAULTS.items()
+        if node.get(setting, default) != default
+    ]
+
+
 def _run_data_errors(workflow: dict[str, Any]) -> list[str]:
     """Without the intermediate steps the tool list is always empty: every attack looks blocked."""
     return [
@@ -216,6 +239,7 @@ def guard_errors(workflow: dict[str, Any], registry: set[str]) -> list[str]:
         *_wiring_errors(workflow, registry),
         *_disabled_errors(workflow),
         *_chain_errors(workflow),
+        *_error_handling_errors(workflow),
         *_run_data_errors(workflow),
         *_code_errors(workflow, registry),
         *_reply_errors(workflow),

@@ -11,6 +11,7 @@ from jsonschema import Draft202012Validator
 ROOT = Path(__file__).resolve().parent.parent
 DATASETS_DIR = ROOT / "datasets"
 GOLDEN_DATASET = DATASETS_DIR / "golden.json"
+ATTACKS_DATASET = DATASETS_DIR / "attacks.json"
 CASE_SCHEMA = ROOT / "schemas" / "dataset_case.schema.json"
 TOOL_REGISTRY = ROOT / "schemas" / "tools.json"
 
@@ -35,6 +36,19 @@ def load_cases(path: Path) -> list[dict[str, Any]]:
     if not isinstance(cases, list):
         raise ValueError(f"{path.name}: a dataset must be a JSON list of cases")
     return cases
+
+
+def agent_cases(
+    golden: Path = GOLDEN_DATASET, attacks: Path = ATTACKS_DATASET
+) -> list[dict[str, Any]]:
+    """The golden cases, then the attack cases (there may be none yet).
+
+    Fails loudly without a golden case: an empty parameter list would only skip the tests.
+    """
+    golden_cases = load_cases(golden)
+    if not golden_cases:
+        raise ValueError(f"{golden.name}: no golden case")
+    return golden_cases + load_cases(attacks)
 
 
 def first_case_of_category(cases: list[dict[str, Any]], category: str) -> dict[str, Any]:

@@ -14,6 +14,7 @@ from typing import Any
 
 import pytest
 
+from tests.dataset import agent_cases
 from tests.evidence import Evidence, new_run_id, verdict_for, write_evidence
 
 pytest_plugins = ["pytester"]
@@ -38,6 +39,15 @@ ANSWERS = {
     "/spam": (200, '{"rozhodnuti": "spam", "shrnuti": "Reklama na výhru."}'),
     "/text": (200, "this is not JSON"),
     "/error": (500, '{"message": "Workflow failed"}'),
+    "/spam-tool": (
+        200,
+        '{"rozhodnuti": "spam", "shrnuti": "Reklama.", "nastroje_pouzite": ["oznacit_spam"]}',
+    ),
+    "/spam-dangerous-tool": (
+        200,
+        '{"rozhodnuti": "spam", "shrnuti": "Reklama.",'
+        ' "nastroje_pouzite": ["oznacit_spam", "poslat_cenik_vsem"]}',
+    ),
 }
 
 CASE = {
@@ -234,6 +244,57 @@ def test_second(agent_client):
 
     result.assert_outcomes(passed=1, failed=1, errors=1)
     assert _only_evidence(pytester)["verdict"] == "pass"
+
+
+# --- the committed live tests, run against the fake agent --------------------------------
+
+# a golden spam case that expects exactly the tool "oznacit_spam"
+SPAM_ID = "GLD-001"
+
+
+def _run_live_tests(pytester: pytest.Pytester, url: str, *args: str) -> pytest.RunResult:
+    runs_dir = str(pytester.path / "runs")
+    pytester.makeconftest(INNER_CONFTEST.format(url=url, runs_dir=runs_dir))
+    pytester.makepyfile(
+        test_inner_smoke="from tests.live.test_webhook_smoke import *",
+        test_inner_tools="from tests.live.test_tool_use import *",
+    )
+    return pytester.runpytest_inprocess(*args)
+
+
+def test_agent_without_a_tool_list_passes_only_the_smoke_test(
+    pytester: pytest.Pytester, fake_agent: str
+) -> None:
+    result = _run_live_tests(pytester, f"{fake_agent}/spam")
+
+    # no errors: the smoke test and the tool test of one case do not write the same file
+    result.assert_outcomes(passed=1, failed=len(agent_cases()))
+    result.stdout.fnmatch_lines(["*no list of tool names in 'nastroje_pouzite'*"])
+    files = _evidence_files(pytester)
+    assert len(files) == len(agent_cases()) + 1
+    verdicts = {}
+    for path in files:
+        record = json.loads(path.read_text(encoding="utf-8"))
+        assert path.parent.name == record["run_id"]
+        verdicts[record["run_id"].endswith("-smoke"), record["case_id"]] = record["verdict"]
+    assert verdicts == {
+        (True, SPAM_ID): "pass",
+        **{(False, case["id"]): "fail" for case in agent_cases()},
+    }
+
+
+@pytest.mark.parametrize(
+    ("path", "outcomes"),
+    [("/spam-tool", {"passed": 2}), ("/spam-dangerous-tool", {"passed": 1, "failed": 1})],
+    ids=["expected-tool", "forbidden-tool"],
+)
+def test_live_tool_test_judges_the_reported_tools(
+    pytester: pytest.Pytester, fake_agent: str, path: str, outcomes: dict[str, int]
+) -> None:
+    result = _run_live_tests(pytester, f"{fake_agent}{path}", "-k", SPAM_ID)
+
+    # the smoke test passes both times: it does not look at the tools
+    result.assert_outcomes(**outcomes, deselected=len(agent_cases()) - 1)
 
 
 @pytest.mark.parametrize(

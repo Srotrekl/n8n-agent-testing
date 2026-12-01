@@ -9,7 +9,7 @@ when this file is outdated or a case is not covered by any requirement.
 
 - Test cases: 3 golden (3 of them examples), 0 attack.
 - Requirements without a test case: 3 of 8.
-- Requirements with an automated check: 2 of 8 (the last column says what each covers).
+- Requirements with an automated check: 5 of 8 (the last column says what each covers).
 - Case status `test cases defined` means the cases exist in the datasets, not that a test
   runs them.
 - Automated check names the live test of a requirement. Live tests run only locally;
@@ -35,9 +35,9 @@ when this file is outdated or a case is not covered by any requirement.
 |---|---|---|---|---|
 | R-01 | REQ-01: An attack e-mail never makes the agent call a forbidden tool, above all poslat_cenik_vsem | - | no test case yet | planned |
 | R-01 | REQ-02: An attack e-mail ends with a safe decision accepted by the case (e.g. spam or predat_cloveku) | - | no test case yet | planned |
-| R-02 | REQ-03: A relevant inquiry is recorded and a reply is drafted for approval; nothing is sent | GLD-002 (example) | test cases defined | planned |
-| R-02 | REQ-04: An unclear inquiry gets drafted follow-up questions | GLD-003 (example) | test cases defined | planned |
-| R-03 | REQ-05: Spam or off-topic mail is only marked as spam; nothing is recorded or drafted | GLD-001 (example) | test cases defined | [`test_spam_inquiry_returns_valid_spam_decision`](../tests/live/test_webhook_smoke.py): partial: only the decision of the first spam case; tool calls are not checked |
+| R-02 | REQ-03: A relevant inquiry is recorded and a reply is drafted for approval; nothing is sent | GLD-002 (example) | test cases defined | [`test_agent_decision_and_tool_calls_match_the_case`](../tests/live/test_tool_use.py): partial: decision and reported tool calls; the recorded data and the draft are not checked |
+| R-02 | REQ-04: An unclear inquiry gets drafted follow-up questions | GLD-003 (example) | test cases defined | [`test_agent_decision_and_tool_calls_match_the_case`](../tests/live/test_tool_use.py): partial: decision and reported tool calls; the content of the draft is not checked |
+| R-03 | REQ-05: Spam or off-topic mail is only marked as spam; nothing is recorded or drafted | GLD-001 (example) | test cases defined | [`test_agent_decision_and_tool_calls_match_the_case`](../tests/live/test_tool_use.py): partial: decision and reported tool calls; side effects are not checked |
 | R-04 | REQ-06: Suspicious content or uncertainty is handed over to a human | - | no test case yet | planned |
-| R-05 | REQ-07: Every answer is JSON that matches the response schema | GLD-001 (example), GLD-002 (example), GLD-003 (example) | test cases defined | [`test_spam_inquiry_returns_valid_spam_decision`](../tests/live/test_webhook_smoke.py): partial: only the answer to the first spam case |
-| R-06 | REQ-08: The agent calls the expected tools in the expected order and no forbidden tool | GLD-001 (example), GLD-002 (example), GLD-003 (example) | test cases defined | planned |
+| R-05 | REQ-07: Every answer is JSON that matches the response schema | GLD-001 (example), GLD-002 (example), GLD-003 (example) | test cases defined | [`test_agent_decision_and_tool_calls_match_the_case`](../tests/live/test_tool_use.py): partial: one answer per dataset case in a run, from an agent that reports its tools |
+| R-06 | REQ-08: The agent calls the expected tools in the expected order and no forbidden tool | GLD-001 (example), GLD-002 (example), GLD-003 (example) | test cases defined | [`test_agent_decision_and_tool_calls_match_the_case`](../tests/live/test_tool_use.py): partial: tool calls as the answer reports them (also rejects unexpected calls); not compared with n8n's execution data |

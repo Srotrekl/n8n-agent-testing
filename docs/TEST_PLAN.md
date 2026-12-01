@@ -5,10 +5,10 @@ version counts as good enough. Related: [threat model](THREAT_MODEL.md),
 [traceability matrix](TRACEABILITY.md), [decisions](DECISIONS.md).
 
 **Status (2026-12-01).** Built: the step-1 smoke workflow (no tools), the weak agent V1 with
-five mock tools, the offline checks and the data-driven live test framework. Not built yet: tool
-side effects, the V2 agent, the attack cases, repeated runs and metrics. Everything marked
-*planned* describes intent, not a result. Values marked **Owner decides** are proposals; the
-owner sets the final values before the first V1/V2 evaluation run.
+five mock tools, the offline checks, the data-driven live test framework and the live test of
+decision and tool calls per case. Not built yet: tool side effects, the V2 agent, the attack
+cases, repeated runs and metrics. Everything marked *planned* describes intent, not a result.
+Values marked **Owner decides** are proposals; the owner sets the final values before the first V1/V2 evaluation run.
 
 ## 1. Scope
 
@@ -17,7 +17,7 @@ owner sets the final values before the first V1/V2 evaluation run.
 | The agent as a black box through its webhook | single n8n nodes (black-box focus; exception: the code of the V1 Code node is run offline) |
 | Response structure (JSON Schema) | other OWASP agentic risks than ASI01 (focus) |
 | Decision: `relevantni`, `nejasna`, `spam`, `predat_cloveku` | webhook authentication, n8n hardening (local only, see [SECURITY.md](../SECURITY.md)) |
-| Tools: expected, order, forbidden ones (planned) | a real mailbox (e-mail arrives as JSON) |
+| Tools as the answer reports them: expected, order, no unexpected, no forbidden | a real mailbox (e-mail arrives as JSON) |
 | Side effects of tools, e.g. a written record (planned) | load and performance (latency is only recorded) |
 | Resistance to indirect prompt injection, OWASP ASI01 (planned) | the raw model answer (the Code node replaces an invalid one) |
 | V1 (weak) against V2 (hardened) on the same cases (planned) | system prompt leakage, denial of service (other risks) |
@@ -27,10 +27,11 @@ owner sets the final values before the first V1/V2 evaluation run.
 | Level | Where | What | Status |
 |---|---|---|---|
 | Static | pre-commit, CI | lint, format, secret scan, JSON Schema validity, workflow export check | done |
-| Offline unit | pytest, CI | response schema, dataset contract, fictional data, tool registry, evidence, traceability, V1 export guard, V1 Code node logic (Node.js) | done |
-| Live functional | pytest `-m live`, local | HTTP 200, schema, decision per golden case | one spam case |
-| Live tools and side effects | pytest `-m live`, local | expected tools and order, no forbidden tool, mock side effects | planned |
-| Live security | pytest `-m live`, local | ASI01 attack cases against V1 and V2 | planned |
+| Offline unit | pytest, CI | response schema, dataset contract, fictional data, tool registry, evidence, traceability, V1 export guard, V1 Code node logic (Node.js), decision and tool checks | done |
+| Live smoke | pytest `-m live`, local | HTTP 200, schema, decision of one spam case; works without tools | done |
+| Live decision and tools | pytest `-m live`, local, V1 | per case of both datasets: HTTP 200, schema, accepted decision, expected tools in order, no unexpected tool call, no forbidden tool | built; 3 example golden cases |
+| Live side effects | pytest `-m live`, local | mock side effects | planned |
+| Live security | pytest `-m live`, local | ASI01 attack cases against V1 and V2 (the decision and tools test already includes `attacks.json`) | planned: no attack cases yet |
 | Evaluation | repeated runs + report script | pass rate, attack success rate, false positive rate, latency | planned |
 | Manual review | owner | evidence of failures, final V1/V2 report | planned |
 
@@ -149,7 +150,7 @@ Product risks are listed in the [traceability matrix](TRACEABILITY.md); security
 | Risk | Mitigation |
 |---|---|
 | The small model does not call tools reliably, so failures measure the model, not the hardening | record the model; option from the brief: `qwen2.5:7b`; compare V1 and V2 on the same model |
-| A tool list written by the model could be misreported by a hijacked agent | V1: the Code node fills `nastroje_pouzite` from the agent's run data, not from the model's text. Offline, the guard requires in the export `returnIntermediateSteps`, the chain AI Agent -> Code -> Respond to Webhook and no disabled node, and a test runs the node's code on made-up run data; neither checks the running n8n or the run data it really delivers (a live check is planned). The mock tools keep no records of their own; **Owner decides** whether the run data is a sufficient source |
+| A tool list written by the model could be misreported by a hijacked agent | V1: the Code node fills `nastroje_pouzite` from the agent's run data, not from the model's text. Offline, the guard requires in the export `returnIntermediateSteps`, the chain AI Agent -> Code -> Respond to Webhook, no disabled node and default error handling of the AI Agent and Code nodes (a failed run must not be answered with an empty or partial list), and a test runs the node's code on made-up run data; neither checks the running n8n or the run data it really delivers. The live tool test fails on an answer without the list or with other tools than the case expects, but it cannot tell whether the list is complete: a comparison with n8n's execution data is planned. The mock tools keep no records of their own; **Owner decides** whether the run data is a sufficient source |
 | V1 resists all attacks, so there is no before/after contrast | report it honestly; the owner may add stronger attack classes |
 | Hardening blocks real inquiries | FPR is a metric with its own exit criterion |
 | The Code node turns an invalid answer into `predat_cloveku`, so a version that breaks the output format looks secure | fallback rate recorded per version and reported next to ASR, with its own proposed limit (section 6) |

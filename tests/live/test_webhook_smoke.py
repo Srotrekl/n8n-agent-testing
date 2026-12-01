@@ -1,4 +1,7 @@
-"""Step 1 smoke test: webhook -> AI Agent -> valid JSON."""
+"""Step 1 smoke test: webhook -> AI Agent -> valid JSON.
+
+It does not look at the tools, so it also runs against the step-1 workflow, which has none.
+"""
 
 from typing import Any
 
@@ -9,6 +12,12 @@ from tests.dataset import GOLDEN_DATASET, first_case_of_category, load_cases
 
 # one call is enough for a smoke test: the first spam case of the golden dataset
 SPAM_CASE = first_case_of_category(load_cases(GOLDEN_DATASET), "spam")
+
+
+@pytest.fixture(scope="module")
+def run_id(run_id: str) -> str:
+    """Own evidence folder: a tool test sends the same case in the same pytest session."""
+    return f"{run_id}-smoke"
 
 
 @pytest.mark.parametrize("case", [SPAM_CASE], ids=[SPAM_CASE["id"]])

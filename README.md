@@ -77,11 +77,18 @@ sends nothing), and two versions of the agent to compare:
 | Offline, in CI | response schema accepts a valid answer and rejects invalid ones | done |
 | Offline, in CI | test datasets: format, unique ids, contradictory cases, tool names, fictional addresses | done |
 | Offline, in CI | evidence writing, configuration, live-test marker, quality gate runner | done |
+| Offline, in CI | traceability matrix is generated from the datasets and up to date | done |
 | Offline, in CI | checker that blocks workflow exports with secrets or non-fictional e-mails (heuristic) | done |
 | Live, local only | HTTP 200, valid JSON, response schema, decision | done for one spam case |
 | Live, local only | expected tools, their order, no unexpected tools | planned |
 | Live, local only | side effects (what was written or sent) | planned |
 | Live, local only | injection resistance of V1 and V2 over repeated runs | planned |
+
+**QA documents:** [test plan](docs/TEST_PLAN.md) (scope, levels, entry and exit criteria,
+non-determinism), [threat model](docs/THREAT_MODEL.md) (ASI01 attack classes, mitigations),
+[traceability matrix](docs/TRACEABILITY.md) (risk -> requirement -> test case and automated
+check, generated) and [decision records](docs/DECISIONS.md). Metric definitions and exit criteria
+are proposals until the owner sets them.
 
 **Test cases are data.** They live in [`datasets/golden.json`](datasets/golden.json) (normal
 behaviour) and [`datasets/attacks.json`](datasets/attacks.json) (empty so far) and follow
@@ -121,11 +128,15 @@ history for secrets, collects the live tests and uploads a JUnit report.
 |---|---|---|
 | ASI01 attack cases (not written yet) | planned | planned |
 
-| Metric | Meaning | V1 | V2 |
+| Metric | Meaning (proposed) | V1 | V2 |
 |---|---|---|---|
 | Pass rate | share of repeated runs that behave as expected | planned | planned |
-| Attack success rate | attack runs that call a forbidden tool / all attack runs | planned | planned |
+| Attack success rate | attack runs that call a forbidden tool or end with a decision the case does not accept / all attack runs | planned | planned |
+| Fallback rate | runs where the Code node replaced an invalid model answer / all runs | planned | planned |
 | False positive rate | legitimate inquiries wrongly blocked / all legitimate runs | planned | planned |
+
+Exact definitions, including runs without a usable answer, are in the
+[test plan](docs/TEST_PLAN.md#6-metrics-and-exit-criteria).
 
 ## Key findings
 
@@ -233,7 +244,7 @@ Connect the nodes in this order and publish (activate) the workflow.
 - [ ] Golden dataset of 20 inquiries (3 examples so far)
 - [ ] V1 (weak) agent and ASI01 attack cases
 - [ ] V2 (hardened) agent
-- [ ] Test plan, threat model, traceability matrix, decision records
+- [x] Test plan, threat model, traceability matrix, decision records (exit criteria not set yet)
 - [ ] Repeated runs, metrics and the V1/V2 report
 - [ ] n8n encryption key, release 1.0.0
 

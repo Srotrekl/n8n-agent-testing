@@ -1,0 +1,70 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "requirements.schema.json",
+  "title": "Risks and requirements",
+  "description": "Contract of docs/requirements.json, the source of docs/TRACEABILITY.md. A requirement selects its test cases by dataset category, so a new case is traced without editing this file. Further checks (known risk ids and categories, every case covered, the named live test exists) are in scripts/build_traceability.py.",
+  "type": "object",
+  "required": ["risks", "requirements"],
+  "additionalProperties": false,
+  "properties": {
+    "risks": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "title"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^R-[0-9]{2}$" },
+          "title": { "type": "string", "minLength": 1 },
+          "owasp": { "type": "string", "pattern": "^ASI(0[1-9]|10)$" }
+        }
+      }
+    },
+    "requirements": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "risk", "text", "categories", "check"],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^REQ-[0-9]{2}$" },
+          "risk": { "type": "string", "pattern": "^R-[0-9]{2}$" },
+          "text": { "type": "string", "minLength": 1 },
+          "categories": {
+            "description": "Dataset categories whose cases verify this requirement.",
+            "type": "array",
+            "items": { "type": "string" },
+            "minItems": 1,
+            "uniqueItems": true
+          },
+          "check": {
+            "description": "The automated check of this requirement: 'planned', or a live test and what it covers. A defined test case alone is not a check.",
+            "oneOf": [
+              { "const": "planned" },
+              {
+                "type": "object",
+                "required": ["test", "covers"],
+                "additionalProperties": false,
+                "properties": {
+                  "test": {
+                    "description": "pytest id of a test function in tests/live/, without parameters.",
+                    "type": "string",
+                    "pattern": "^tests/live/([A-Za-z0-9_]+/)*test_[A-Za-z0-9_]+[.]py::test_[A-Za-z0-9_]+$"
+                  },
+                  "covers": {
+                    "description": "What the test verifies of the requirement and what it does not; the text of one table cell.",
+                    "type": "string",
+                    "minLength": 1,
+                    "not": { "pattern": "[|\\r\\n]" }
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}

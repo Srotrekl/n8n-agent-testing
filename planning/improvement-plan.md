@@ -442,7 +442,7 @@ Review (2026-12-01, round 2): approved
 ---
 
 ## S4: README as a case study
-Status: TODO
+Status: DONE
 Depends on: S2 (badges). Skeleton can be written now; results stay "planned".
 
 Why: the README is the product page. It must answer: problem, why it matters, what was
@@ -472,6 +472,85 @@ Verify: renders correctly on GitHub (Mermaid included), every command in "How to
 was executed once by the owner, no claim of results that do not exist yet.
 
 Commit: `docs: README rewritten as a case study`
+
+Implementation notes (2026-12-01):
+- files changed: README.md, CHANGELOG.md, this plan.
+- deviations: heading "The system under test" instead of "What I built" (Claude built the
+  workflow); the AI statement (point 11) is reworded because "test design, attack cases and
+  evaluation are my own" is not true yet; results link to `docs/RESULTS.md` is not added (S6);
+  added a "Not tested" table and a collapsed guide to rebuild the uncommitted workflow.
+- verify results (Windows 11, PowerShell, scratch clone of HEAD 545a958, Python 3.14.3):
+  `git clone <GitHub URL>` PASS; `py -m venv .venv`, activation,
+  `pip install -r requirements-dev.txt`, `pre-commit install`, `python scripts/check.py` PASS
+  (212 offline tests); `cp .env.example .env`, `docker compose ps` (both healthy, 127.0.0.1),
+  `pytest -m live -v` PASS (GLD-001, `qwen2.5:3b`; scratch clone and its evidence removed).
+  In the repository: `python scripts/check.py` PASS, `pytest -m live --collect-only -q` PASS,
+  relative README links point to tracked files, system prompt and `zprava` expression match the
+  local export; OWASP link opened.
+- not verified: `docker compose up -d` and `docker exec ollama ollama pull qwen2.5:3b` (not run,
+  containers must not change); Linux/macOS commands (no Linux available); rebuilding the workflow
+  from the README; Mermaid rendering (local render was blocked by the permission system, GitHub
+  rendering needs a push).
+- incident: the first scratch run used `python`, which does not resolve in that PowerShell, so
+  `pip install` changed five packages of the global Python 3.14. Restored to the previous
+  versions (ruff 0.15.6, requests 2.32.5, python-dotenv 1.0.1, pytest 8.4.2, pre-commit 4.5.1).
+  The README therefore uses `py -m venv` for Windows.
+- needs owner:
+  1. Run `docker compose up -d` and the model pull once (Verify: every command executed).
+  2. Push and check the README and Mermaid diagram on GitHub; `main` still has only the initial
+     scaffold, so the new README and clone commands apply there after a merge.
+  3. Confirm the AI statement; use the stronger sentence only after writing the cases, the attacks
+     and the evaluation.
+  4. Approve or replace the fictional attack illustration in "The problem" (written by AI).
+
+Review findings (2026-12-01):
+Verified OK: gate green (212 offline tests); an unused import in `tests/config.py` fails the gate
+(ruff check + format, reverted). All 12 structure points present (heading and AI statement
+deviations accepted as more honest). Claims checked against the repository: system message and
+`zprava` expression match `workflows/00_smoke.json` exactly; nodes, order, `responseNode`,
+`firstIncomingItem`, temperature 0 and the Code fallback match; V1/V2 table and the 20-case goal
+match the brief; tool names match `schemas/tools.json`; live test asserts HTTP 200, schema and
+`spam`; evidence gitignored; CI facts match `ci.yml`; `qwen2.5:3b` is 1.9 GB (`ollama list`);
+both services healthy on 127.0.0.1; relative links tracked; OWASP link returns 200; no results
+claimed, every planned item marked. Mermaid syntax read and looks valid.
+1. minor: `README.md:151` `.venv\Scripts\Activate.ps1` fails on a fresh Windows 11 machine,
+   whose default PowerShell execution policy (Restricted) blocks scripts. It worked here only
+   because this user has `RemoteSigned` set. Why: the first command a visitor runs on Windows
+   errors out. Fix: add one line before it, e.g.
+   `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` (once per user), or a note with that
+   command; keep the rest unchanged.
+Not verified: Mermaid and README rendering on GitHub (not pushed, local render not attempted);
+`docker compose up -d`, the model pull and the Linux/macOS commands (README marks them as not
+walked through); rebuilding the workflow from the README. Global Python: only the five listed
+packages were rewritten today (ruff 0.15.6, requests 2.32.5, python-dotenv 1.0.1, pytest 8.4.2,
+pre-commit 4.5.1); no other package changed in the last two days; original versions not known
+to the reviewer.
+
+Implementation notes (2026-12-01, fix of finding 1):
+- files changed: README.md, this plan. `CHANGELOG.md` unchanged (its README entry covers it).
+- fix: instead of relaxing the execution policy, the Windows block puts `.venv\Scripts` on `PATH`
+  for the current window, so all later commands stay as written; section 2 says to repeat that
+  line in a new terminal.
+- verify results (scratch clone of HEAD 545a958, child Windows PowerShell started with
+  `-ExecutionPolicy Restricted`, Python 3.14.3, clone from the local path; clone removed after):
+  `.venv\Scripts\Activate.ps1` blocked (finding reproduced) PASS; `py -m venv .venv`, the new
+  `$env:Path` line, `python` and `pip` resolve inside `.venv`,
+  `pip install -r requirements-dev.txt`, `python scripts/check.py` (212 offline tests),
+  `pre-commit install`, `pytest -m live --collect-only -q` PASS;
+  `git hook run pre-commit` with and without the `PATH` line: clean file passes, unused import
+  fails PASS; persistent execution policies unchanged. In the repository:
+  `python scripts/check.py` PASS.
+- not verified: a real `git commit` (the hook was run through `git hook run`), `cp`, Docker
+  commands and `pytest -m live` after this change.
+- needs owner: unchanged, see the list above.
+
+Review (2026-12-01, round 2): approved
+Finding 1 fixed: in a child Windows PowerShell with `-ExecutionPolicy Restricted`, the README
+line `$env:Path = "$PWD\.venv\Scripts;$env:Path"` makes `python` and `pip` resolve to `.venv`
+(`sys.prefix` = `.venv`) while `Activate.ps1` is blocked (`UnauthorizedAccess`); persistent
+policies unchanged. Full README diff re-read: Windows block, its note and the new-terminal hint
+are consistent; Linux block and the rest show no regression. Gate green (212 offline tests). Owner items 1-4 above
+stay open.
 
 ---
 

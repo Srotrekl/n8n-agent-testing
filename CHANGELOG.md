@@ -35,6 +35,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - CI replaces the schema-only job; outdated runs on the same branch are cancelled.
 - Live tests moved to `tests/live/`. The smoke test takes its input from the golden dataset;
   evidence files replace `reports/smoke_*.txt`.
+- README rewritten as a case study: problem, system under test, test strategy, what is not
+  tested, planned results, how to run, status, glossary and how AI was used.
 
 ### Security
 - n8n and Ollama are reachable from this machine only (`127.0.0.1`).

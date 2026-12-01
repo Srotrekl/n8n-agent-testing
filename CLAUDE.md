@@ -20,7 +20,7 @@ Full brief: `.claude/PROJECT_BRIEF.md`.
   - Sonnet medium is enough: routine work (files, tests following an existing pattern, Docker, README).
 
 ## Improvement plan workflow
-- Plan: `.claude/plans/improvement-plan.md` (sections S0–S7, status per section).
+- Plan: `planning/improvement-plan.md` (sections S0–S7, status per section).
 - Sonnet implements with `/implement-section`, Opus verifies with `/review-section`.
 - The owner does not switch models (standing request, 2026-11-28). The main session only
   orchestrates: it starts a Sonnet subagent that implements per `implement-section`, then an
@@ -28,7 +28,7 @@ Full brief: `.claude/PROJECT_BRIEF.md`.
   subagent automatically; after 3 rounds without approval, stop and ask the owner.
   The owner gets one Czech summary per section.
 - One section per session turn; stop at `READY FOR REVIEW`. Only review sets `DONE`.
-- Review checks per project part: `.claude/review-checklist.md`.
+- Review checks per project part: `planning/review-checklist.md`.
 - Claude commits each review-approved section locally on the feature branch (owner's standing
   permission, 2026-11-28). Never push, merge into `main` or release unless asked.
 

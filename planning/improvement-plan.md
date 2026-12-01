@@ -9,7 +9,7 @@ maintained professional QA project (quality gates, security, evidence, reproduci
 - One section at a time, in order, unless "Depends on" says otherwise.
 - Implementer: Sonnet (medium effort) via `/implement-section`.
 - Reviewer: Opus via `/review-section`. A section is DONE only after review.
-- Review checks per project part: `.claude/review-checklist.md`.
+- Review checks per project part: `planning/review-checklist.md`.
 - Status values: `TODO` → `IN PROGRESS` → `READY FOR REVIEW` → `DONE`
   (or back to `IN PROGRESS` with review findings).
 - Every section ends with the **quality gate** green: `python scripts/check.py`
@@ -560,7 +560,7 @@ Tasks:
 2. Screenshot of the n8n workflow (V2) in `docs/img/`, embedded in README.
 3. `CHANGELOG.md` release `1.0.0`, git tag `v1.0.0`, GitHub Release with the results table.
 4. Final audit by an Opus reviewer: whole repo against every part of
-   `.claude/review-checklist.md`; no open FAIL before the release.
+   `planning/review-checklist.md`; no open FAIL before the release.
 5. Final read-through as a recruiter: 60-second test (can a non-developer answer "what,
    why, result" from the first screen?).
 

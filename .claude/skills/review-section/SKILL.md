@@ -13,10 +13,10 @@ Do not fix things yourself (except trivial typos); return findings to the implem
 
 ## Steps
 
-1. Read `CLAUDE.md`, the section in `.claude/plans/improvement-plan.md` and its notes.
+1. Read `CLAUDE.md`, the section in `planning/improvement-plan.md` and its notes.
 2. Look at the change: `git status`, `git diff` (and untracked files).
 3. Run the quality gate `python scripts/check.py` and every "Verify" command you can run.
-4. Read `.claude/review-checklist.md` and run every check of each project part the section
+4. Read `planning/review-checklist.md` and run every check of each project part the section
    touches. Then check each item below and write PASS / FAIL with evidence:
    - **Scope**: every task done; nothing added that belongs to another section.
    - **Correctness**: does it actually work? Try at least one negative case (break something

@@ -1,6 +1,6 @@
 ---
 name: implement-section
-description: Implement the next section of the improvement plan (.claude/plans/improvement-plan.md), run the quality gate, and stop for review. Intended for Sonnet at medium effort.
+description: Implement the next section of the improvement plan (planning/improvement-plan.md), run the quality gate, and stop for review. Intended for Sonnet at medium effort.
 disable-model-invocation: true
 ---
 
@@ -11,7 +11,7 @@ Argument (optional): section id, e.g. `S2`. Without it, take the first section w
 
 ## Steps
 
-1. Read `CLAUDE.md` and `.claude/plans/improvement-plan.md`. Pick the section as above.
+1. Read `CLAUDE.md` and `planning/improvement-plan.md`. Pick the section as above.
    If its "Depends on" sections are not `DONE`, stop and tell the owner which ones are missing.
 2. If the section has `Review findings`, fix those first; they take priority over new tasks.
 3. Run `git status`. If there are uncommitted changes not belonging to this section, stop and ask.

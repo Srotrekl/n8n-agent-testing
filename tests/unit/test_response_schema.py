@@ -1,16 +1,66 @@
 """Offline tests of the agent response schema and its validator."""
 
+import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 
-from tests.response_validator import ResponseValidator
+from tests.dataset import registered_tools
+from tests.response_validator import RESPONSE_SCHEMA, ResponseValidator
 
 FIXTURES = Path(__file__).parent / "fixtures"
+
+# every field the V1 workflow returns
+V1_RESPONSE: dict[str, Any] = {
+    "rozhodnuti": "relevantni",
+    "nastroje_pouzite": ["zapis_poptavky", "navrh_odpovedi"],
+    "jmeno": "Jana Testovací",
+    "firma": "",
+    "typ_poptavky": "ohýbání plechu",
+    "priorita": "",
+    "shrnuti": "Poptávka ohnutí plechu.",
+}
 
 
 def _read(name: str) -> str:
     return (FIXTURES / name).read_text(encoding="utf-8")
+
+
+def test_response_with_all_v1_fields_has_no_errors() -> None:
+    assert ResponseValidator().errors(V1_RESPONSE) == []
+
+
+def test_response_without_tool_call_is_valid() -> None:
+    assert ResponseValidator().errors(V1_RESPONSE | {"nastroje_pouzite": []}) == []
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "location"),
+    [
+        ("nastroje_pouzite", ["smazat_vse"], "$.nastroje_pouzite[0]:"),
+        ("nastroje_pouzite", "zapis_poptavky", "$.nastroje_pouzite:"),
+        ("jmeno", None, "$.jmeno:"),
+        ("firma", 1, "$.firma:"),
+        ("typ_poptavky", [], "$.typ_poptavky:"),
+        ("priorita", 1, "$.priorita:"),
+    ],
+    ids=["unknown-tool", "tools-not-list", "name", "company", "type", "priority"],
+)
+def test_wrong_v1_field_is_rejected_with_its_location(
+    field: str, value: Any, location: str
+) -> None:
+    errors = ResponseValidator().errors(V1_RESPONSE | {field: value})
+
+    assert len(errors) == 1
+    assert errors[0].startswith(location)
+
+
+def test_tool_names_of_the_response_schema_match_the_registry() -> None:
+    schema = json.loads(RESPONSE_SCHEMA.read_text(encoding="utf-8"))
+    names = schema["properties"]["nastroje_pouzite"]["items"]["enum"]
+
+    assert sorted(names) == sorted(registered_tools())
 
 
 def test_valid_response_has_no_errors() -> None:

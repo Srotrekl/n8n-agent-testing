@@ -15,7 +15,9 @@ decided but the part does not exist yet.
   visible nodes, so V1 and V2 differ in a way a reader can see; self-hosting keeps data local.
 - **Consequences:** workflow logic is clicked in the UI, not written as code, so changes are
   reviewed through exported JSON (checked for secrets before commit). Single nodes are not unit
-  tested. Tool calls must be observed from outside the agent (see the test plan, section 8).
+  tested, except the code of the V1 Code node, which an offline test takes from the export and
+  runs with Node.js. Tool calls must be observed from outside the agent (see the test plan,
+  section 8).
 
 ## ADR-002: local Ollama for development, Claude Haiku for the final report
 

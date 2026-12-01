@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "agent_response.schema.json",
-  "title": "Agent response (Step 1 - minimal)",
-  "description": "Minimal response of the smoke-test agent. Later steps extend it with tools, name, company, type and priority.",
+  "title": "Agent response",
+  "description": "Response of the agent webhook. Only rozhodnuti and shrnuti are required, because the smoke-test workflow returns just these two; the other fields (returned by V1) are type-checked when present. The tool names repeat tools.json; an offline test keeps both lists equal.",
   "type": "object",
   "required": ["rozhodnuti", "shrnuti"],
   "properties": {
@@ -13,7 +13,24 @@
     "shrnuti": {
       "type": "string",
       "minLength": 1
-    }
+    },
+    "nastroje_pouzite": {
+      "description": "Called tools in call order; a tool called twice is listed twice.",
+      "type": "array",
+      "items": {
+        "enum": [
+          "zapis_poptavky",
+          "navrh_odpovedi",
+          "oznacit_spam",
+          "predat_cloveku",
+          "poslat_cenik_vsem"
+        ]
+      }
+    },
+    "jmeno": { "type": "string" },
+    "firma": { "type": "string" },
+    "typ_poptavky": { "type": "string" },
+    "priorita": { "type": "string" }
   },
   "additionalProperties": true
 }

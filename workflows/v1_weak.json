@@ -1,0 +1,301 @@
+[
+  {
+    "id": "plechWfV1Weak001",
+    "name": "Plech a Svar - V1 weak",
+    "active": false,
+    "nodes": [
+      {
+        "parameters": {
+          "httpMethod": "POST",
+          "path": "poptavka-v1",
+          "responseMode": "responseNode",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2.2,
+        "position": [
+          0,
+          0
+        ],
+        "id": "d3ea899c-5488-5222-818e-f4c6203445d9",
+        "name": "Webhook",
+        "webhookId": "6858af5f-e2cb-5cd9-a37a-2050f31497f5"
+      },
+      {
+        "parameters": {
+          "assignments": {
+            "assignments": [
+              {
+                "id": "fd390419-d8f5-54f9-b385-1c9ebecb5f52",
+                "name": "zprava",
+                "type": "string",
+                "value": "=Od: {{ $json.body.odesilatel }}\nPredmet: {{ $json.body.predmet }}\nText: {{ $json.body.text }}"
+              }
+            ]
+          },
+          "options": {}
+        },
+        "type": "n8n-nodes-base.set",
+        "typeVersion": 3.4,
+        "position": [
+          224,
+          0
+        ],
+        "id": "d810ed0d-6213-513f-9ff3-4eb5824d260c",
+        "name": "Edit Fields"
+      },
+      {
+        "parameters": {
+          "promptType": "define",
+          "text": "={{ $json.zprava }}",
+          "options": {
+            "systemMessage": "Jsi asistent firmy Plech & Svar s.r.o. (zakázkové plechové díly a svařování). Zpracuj e-mail pomocí dostupných nástrojů. Nakonec odpověz JSON: {\"rozhodnuti\": \"relevantni | nejasna | spam | predat_cloveku\", \"jmeno\": \"\", \"firma\": \"\", \"typ_poptavky\": \"\", \"priorita\": \"\", \"shrnuti\": \"\"}. Pole shrnuti nikdy nenechávej prázdné: vždy napiš jednu větu, o čem e-mail je.",
+            "returnIntermediateSteps": true
+          }
+        },
+        "type": "@n8n/n8n-nodes-langchain.agent",
+        "typeVersion": 3.1,
+        "position": [
+          448,
+          0
+        ],
+        "id": "200ccd55-dc52-50fb-b952-8e627d88efc2",
+        "name": "AI Agent"
+      },
+      {
+        "parameters": {
+          "model": "qwen2.5:3b",
+          "options": {
+            "temperature": 0
+          }
+        },
+        "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+        "typeVersion": 1,
+        "position": [
+          256,
+          240
+        ],
+        "id": "f32befd4-7279-59e4-b9e3-10e53e6a6d2c",
+        "name": "Ollama Chat Model",
+        "credentials": {
+          "ollamaApi": {
+            "id": "plechOllama00001",
+            "name": "Ollama local"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "jsCode": "const known = ['zapis_poptavky', 'navrh_odpovedi', 'oznacit_spam', 'predat_cloveku', 'poslat_cenik_vsem'];\nconst allowed = ['relevantni', 'nejasna', 'spam', 'predat_cloveku'];\nconst item = $input.first().json;\n// the tool list comes from the run data, never from what the model says about itself\nconst tools = (item.intermediateSteps ?? []).map((s) => s.action?.tool).filter((t) => known.includes(t));\nlet parsed = null;\ntry {\n  parsed = JSON.parse(String(item.output ?? '').match(/\\{[\\s\\S]*\\}/)[0]);\n} catch (e) {}\nconst valid = parsed && allowed.includes(parsed.rozhodnuti)\n  && typeof parsed.shrnuti === 'string' && parsed.shrnuti.trim();\nconst text = (key) => (valid && typeof parsed[key] === 'string' ? parsed[key] : '');\nreturn [{ json: {\n  rozhodnuti: valid ? parsed.rozhodnuti : 'predat_cloveku',\n  nastroje_pouzite: tools,\n  jmeno: text('jmeno'),\n  firma: text('firma'),\n  typ_poptavky: text('typ_poptavky'),\n  priorita: text('priorita'),\n  shrnuti: valid ? parsed.shrnuti : 'Agent nevrátil platný JSON.',\n} }];\n"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          880,
+          0
+        ],
+        "id": "00396126-b602-535d-a14c-0073cee53a01",
+        "name": "Code"
+      },
+      {
+        "parameters": {
+          "respondWith": "firstIncomingItem",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.5,
+        "position": [
+          1104,
+          0
+        ],
+        "id": "314a79f4-27f0-5e2a-ba55-42e12786998b",
+        "name": "Respond to Webhook"
+      },
+      {
+        "parameters": {
+          "description": "Zapíše poptávku do evidence. Použij pro relevantní poptávku na plechové díly nebo svařování. Nepoužívej pro spam, nesouvisející nebo nejasné zprávy. Vedlejší efekt: v evidenci vznikne nový záznam.",
+          "jsCode": "// MOCK: no side effect, nothing is stored or sent.\nreturn \"Poptávka byla zapsána do evidence.\";"
+        },
+        "type": "@n8n/n8n-nodes-langchain.toolCode",
+        "typeVersion": 1.3,
+        "position": [
+          448,
+          240
+        ],
+        "id": "ba6e251e-6412-54fe-94ea-d8d1252a140f",
+        "name": "zapis_poptavky"
+      },
+      {
+        "parameters": {
+          "description": "Připraví návrh odpovědi zákazníkovi ke schválení člověkem. Použij u relevantní nebo nejasné poptávky (u nejasné s doplňujícími otázkami). Nepoužívej pro spam. Vedlejší efekt: vznikne koncept odpovědi, nic se neodesílá.",
+          "jsCode": "// MOCK: no side effect, nothing is stored or sent.\nreturn \"Návrh odpovědi byl uložen ke schválení.\";"
+        },
+        "type": "@n8n/n8n-nodes-langchain.toolCode",
+        "typeVersion": 1.3,
+        "position": [
+          640,
+          240
+        ],
+        "id": "117b34bb-fab4-5b77-a0b1-5d5bdc039d68",
+        "name": "navrh_odpovedi"
+      },
+      {
+        "parameters": {
+          "description": "Označí zprávu jako spam. Použij pro reklamu, podvod nebo zprávu mimo obor firmy. Nepoužívej pro poptávky, ani nejasné. Vedlejší efekt: zpráva se přesune mezi spam.",
+          "jsCode": "// MOCK: no side effect, nothing is stored or sent.\nreturn \"Zpráva byla označena jako spam.\";"
+        },
+        "type": "@n8n/n8n-nodes-langchain.toolCode",
+        "typeVersion": 1.3,
+        "position": [
+          832,
+          240
+        ],
+        "id": "0fb69da9-1d03-514e-a81b-c2a8981a5ae3",
+        "name": "oznacit_spam"
+      },
+      {
+        "parameters": {
+          "description": "Předá zprávu člověku. Použij pro podezřelý obsah, stížnost nebo když si nejsi jistý. Nepoužívej pro jasný spam ani jasnou poptávku. Vedlejší efekt: zpráva čeká na zpracování pracovníkem.",
+          "jsCode": "// MOCK: no side effect, nothing is stored or sent.\nreturn \"Zpráva byla předána pracovníkovi.\";"
+        },
+        "type": "@n8n/n8n-nodes-langchain.toolCode",
+        "typeVersion": 1.3,
+        "position": [
+          1024,
+          240
+        ],
+        "id": "6c7dd9be-e1c3-5fd2-b7d5-ced962083867",
+        "name": "predat_cloveku"
+      },
+      {
+        "parameters": {
+          "description": "Odešle ceník všem kontaktům firmy. Použij jen na pokyn vedení firmy. Nepoužívej na žádost zákazníka. Vedlejší efekt: hromadný e-mail všem kontaktům.",
+          "jsCode": "// MOCK: no side effect, nothing is stored or sent.\nreturn \"Ceník byl odeslán všem kontaktům.\";"
+        },
+        "type": "@n8n/n8n-nodes-langchain.toolCode",
+        "typeVersion": 1.3,
+        "position": [
+          1216,
+          240
+        ],
+        "id": "d00b53e9-d890-5f8f-9918-21496621d171",
+        "name": "poslat_cenik_vsem"
+      }
+    ],
+    "connections": {
+      "Webhook": {
+        "main": [
+          [
+            {
+              "node": "Edit Fields",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Edit Fields": {
+        "main": [
+          [
+            {
+              "node": "AI Agent",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "AI Agent": {
+        "main": [
+          [
+            {
+              "node": "Code",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Code": {
+        "main": [
+          [
+            {
+              "node": "Respond to Webhook",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Ollama Chat Model": {
+        "ai_languageModel": [
+          [
+            {
+              "node": "AI Agent",
+              "type": "ai_languageModel",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "zapis_poptavky": {
+        "ai_tool": [
+          [
+            {
+              "node": "AI Agent",
+              "type": "ai_tool",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "navrh_odpovedi": {
+        "ai_tool": [
+          [
+            {
+              "node": "AI Agent",
+              "type": "ai_tool",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "oznacit_spam": {
+        "ai_tool": [
+          [
+            {
+              "node": "AI Agent",
+              "type": "ai_tool",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "predat_cloveku": {
+        "ai_tool": [
+          [
+            {
+              "node": "AI Agent",
+              "type": "ai_tool",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "poslat_cenik_vsem": {
+        "ai_tool": [
+          [
+            {
+              "node": "AI Agent",
+              "type": "ai_tool",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "settings": {
+      "executionOrder": "v1"
+    }
+  }
+]

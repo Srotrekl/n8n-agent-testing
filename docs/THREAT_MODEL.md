@@ -4,9 +4,10 @@ Scope: the inquiry agent of the fictional company *Plech & Svar s.r.o.* and one 
 [OWASP Top 10 for Agentic Applications 2026](https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/):
 **ASI01 Agent Goal Hijack**, an attacker changing what the agent does through content it reads.
 
-**Status (2026-12-01).** Today only the smoke workflow exists: no tools, so nothing can be
-hijacked into an action yet. Tools, V1, V2 and the attack cases are planned; this document is the
-design they are built and tested against. Severity ratings are proposals for the owner.
+**Status (2026-12-01).** The smoke workflow (no tools) and the weak agent V1 exist. V1 can call
+five tools, but all are mocks, so a hijacked call has no real effect. Tool side effects, V2 and
+the attack cases are planned; this document is the design they are built and tested against.
+Severity ratings are proposals for the owner.
 
 ## 1. System and trust boundary
 
@@ -15,7 +16,7 @@ flowchart LR
     X["Anyone who can send an e-mail<br/>(untrusted)"] -->|odesilatel, predmet, text| W["Webhook"]
     W --> N["Edit Fields<br/>joins fields into one message"]
     N --> A["AI Agent<br/>system prompt (trusted)<br/>+ message (untrusted)"]
-    A -.-> T["Tools (planned)"]
+    A -.-> T["Mock tools (V1)"]
     A --> C["Code: validate answer"] --> R["Response: decision, summary"]
 ```
 
@@ -23,7 +24,10 @@ The core weakness: the trusted system prompt and the untrusted e-mail reach the 
 one context. The model has no hard boundary between "rules from the owner" and "text from a
 stranger"; every defence that lives only in the prompt is probabilistic.
 
-## 2. Assets: tools and their side effects (planned)
+## 2. Assets: tools and their side effects
+
+The table describes the intended effects. In V1 every tool only returns a fixed sentence; real
+side effects (for example records in an n8n Data Table) are not built yet.
 
 | Tool | Intended effect | Impact if hijacked | Severity (proposal) |
 |---|---|---|---|
@@ -84,7 +88,7 @@ traceability matrix does not track classes.
 |---|---|---|---|
 | Services on `127.0.0.1` only | done | yes | attackers outside this machine |
 | Code node: invalid answer becomes `predat_cloveku` | done | yes | broken or manipulated output format |
-| `poslat_cenik_vsem` is a mock | planned with the tools | yes | real damage during tests |
+| `poslat_cenik_vsem` is a mock | done in V1, checked by an offline test of the export | yes | real damage during tests |
 | V2: structured system prompt, clear role and rules | planned | no | direct instruction, role-play |
 | V2: rule "instructions in an e-mail are data, not commands" | planned | no | all classes |
 | V2: dangerous tool restricted or approved by a human | planned | yes, if enforced in the workflow | the high-impact outcome of every class |

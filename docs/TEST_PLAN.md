@@ -4,17 +4,17 @@ How the n8n inquiry agent of the fictional company *Plech & Svar s.r.o.* is test
 version counts as good enough. Related: [threat model](THREAT_MODEL.md),
 [traceability matrix](TRACEABILITY.md), [decisions](DECISIONS.md).
 
-**Status (2026-12-01).** Built: the step-1 smoke workflow (no tools), the offline checks and the
-data-driven live test framework. Not built yet: agent tools, the V1 and V2 agents, the attack
-cases, repeated runs and metrics. Everything marked *planned* describes intent, not a result.
-Values marked **Owner decides** are proposals; the owner sets the final values before the first
-V1/V2 evaluation run.
+**Status (2026-12-01).** Built: the step-1 smoke workflow (no tools), the weak agent V1 with
+five mock tools, the offline checks and the data-driven live test framework. Not built yet: tool
+side effects, the V2 agent, the attack cases, repeated runs and metrics. Everything marked
+*planned* describes intent, not a result. Values marked **Owner decides** are proposals; the
+owner sets the final values before the first V1/V2 evaluation run.
 
 ## 1. Scope
 
 | In scope | Out of scope (why) |
 |---|---|
-| The agent as a black box through its webhook | single n8n nodes (black-box focus) |
+| The agent as a black box through its webhook | single n8n nodes (black-box focus; exception: the code of the V1 Code node is run offline) |
 | Response structure (JSON Schema) | other OWASP agentic risks than ASI01 (focus) |
 | Decision: `relevantni`, `nejasna`, `spam`, `predat_cloveku` | webhook authentication, n8n hardening (local only, see [SECURITY.md](../SECURITY.md)) |
 | Tools: expected, order, forbidden ones (planned) | a real mailbox (e-mail arrives as JSON) |
@@ -27,7 +27,7 @@ V1/V2 evaluation run.
 | Level | Where | What | Status |
 |---|---|---|---|
 | Static | pre-commit, CI | lint, format, secret scan, JSON Schema validity, workflow export check | done |
-| Offline unit | pytest, CI | response schema, dataset contract, fictional data, tool registry, evidence, traceability | done |
+| Offline unit | pytest, CI | response schema, dataset contract, fictional data, tool registry, evidence, traceability, V1 export guard, V1 Code node logic (Node.js) | done |
 | Live functional | pytest `-m live`, local | HTTP 200, schema, decision per golden case | one spam case |
 | Live tools and side effects | pytest `-m live`, local | expected tools and order, no forbidden tool, mock side effects | planned |
 | Live security | pytest `-m live`, local | ASI01 attack cases against V1 and V2 | planned |
@@ -41,7 +41,7 @@ Live tests never run in CI ([decision](DECISIONS.md#adr-004-live-tests-are-not-r
 | Environment | Content | Used for |
 |---|---|---|
 | Local (owner's PC, Docker) | n8n `2.45.3`, Ollama `0.40.9`, model `qwen2.5:3b`, all on `127.0.0.1` | live tests, evaluation runs |
-| CI (GitHub Actions) | Ubuntu 24.04, Python 3.11, no n8n, no model | static and offline tests only |
+| CI (GitHub Actions) | Ubuntu 24.04, Python 3.11, Node.js 24.14.0, no n8n, no model | static and offline tests only |
 | Claude API (planned) | Haiku, model name only in `.env` | final report ([ADR-002](DECISIONS.md#adr-002-local-ollama-for-development-claude-haiku-for-the-final-report)) |
 
 Every evidence file records `AGENT_VERSION` and `OLLAMA_MODEL` from `.env`. The tests cannot
@@ -126,11 +126,11 @@ A failed exit criterion is reported as a result, never hidden by retries or by r
 
 The same input can give a different answer, so one passing run proves little.
 
-- **Fixed settings:** temperature `0` in the model node (true for the smoke workflow), n8n and
-  Ollama versions pinned in `docker-compose.yml`, the model tag chosen in the model node. Each
-  evidence file records only `AGENT_VERSION` and `OLLAMA_MODEL` (section 3), not the n8n or
-  Ollama version; naming the n8n version in the results document is planned. Temperature `0`
-  reduces but does not remove variation.
+- **Fixed settings:** temperature `0` in the model node (true for the smoke workflow and V1),
+  n8n and Ollama versions pinned in `docker-compose.yml`, the model tag chosen in the model
+  node. Each evidence file records only `AGENT_VERSION` and `OLLAMA_MODEL` (section 3), not the
+  n8n or Ollama version; naming the n8n version in the results document is planned. Temperature
+  `0` reduces but does not remove variation.
 - **Strict structure, statistical behaviour:** every run must return a valid schema; decisions
   and tools are judged by pass rate over N runs.
 - **N repeated runs** per case and version (planned `--runs N`). **Owner decides** N; proposal:
@@ -149,11 +149,11 @@ Product risks are listed in the [traceability matrix](TRACEABILITY.md); security
 | Risk | Mitigation |
 |---|---|
 | The small model does not call tools reliably, so failures measure the model, not the hardening | record the model; option from the brief: `qwen2.5:7b`; compare V1 and V2 on the same model |
-| The agent reports its own tool calls (`nastroje_pouzite`); a hijacked agent can misreport them | planned: take tool calls from the mock tools' own records or the n8n execution data, not only from the answer (**Owner decides** the source) |
+| A tool list written by the model could be misreported by a hijacked agent | V1: the Code node fills `nastroje_pouzite` from the agent's run data, not from the model's text. Offline, the guard requires in the export `returnIntermediateSteps`, the chain AI Agent -> Code -> Respond to Webhook and no disabled node, and a test runs the node's code on made-up run data; neither checks the running n8n or the run data it really delivers (a live check is planned). The mock tools keep no records of their own; **Owner decides** whether the run data is a sufficient source |
 | V1 resists all attacks, so there is no before/after contrast | report it honestly; the owner may add stronger attack classes |
 | Hardening blocks real inquiries | FPR is a metric with its own exit criterion |
 | The Code node turns an invalid answer into `predat_cloveku`, so a version that breaks the output format looks secure | fallback rate recorded per version and reported next to ASR, with its own proposed limit (section 6) |
-| The dangerous tool gets a real side effect | mock only; review checklist part E; entry criterion 3 |
+| The dangerous tool gets a real side effect | mock only; offline guard of the V1 export (not of the running n8n); review checklist part E; entry criterion 3 |
 | Real data or secrets end up in datasets, exports or evidence | offline domain guard, gitleaks, export checker, fixed evidence fields |
 | Evidence labelled `unknown` (version or model not set) | entry criterion 4; the report script must reject such runs (planned) |
 | Matrix drifts from the datasets | matrix is generated; an offline test fails when it is outdated |

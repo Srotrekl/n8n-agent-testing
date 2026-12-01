@@ -6,6 +6,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Deliberately weak agent V1 (`workflows/v1_weak.json`, webhook path `poptavka-v1`) with five
+  mock tools without side effects. Its answer lists the called tools, taken from the agent's run
+  data, and adds name, company, inquiry type and priority.
+- Offline guard of the V1 export: tool names match `schemas/tools.json`, tool code only returns a
+  constant string, node types come from an allow-list and Ollama is the only model. The check
+  that the answer-checking Code node cannot reach outside is a heuristic.
+- The guard also requires the agent to return its intermediate steps, the Code node to take
+  the tool list from them, the reply to go only AI Agent -> Code -> Respond to Webhook and no
+  node to be disabled. An offline test runs the Code node's JavaScript on made-up input; the
+  offline tests therefore need Node.js (CI pins 24.14.0).
+- README: how to run V1 (not verified).
+- Response schema: optional, type-checked `nastroje_pouzite`, `jmeno`, `firma`, `typ_poptavky`
+  and `priorita`; an answer without them stays valid.
 - Quality gate `python scripts/check.py` (pre-commit hooks and offline tests).
 - Ruff linting and formatting, including security rules.
 - Secret scanning with gitleaks (staged changes and git history).

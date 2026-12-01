@@ -14,8 +14,8 @@ inquiries, built to test it against instructions hidden in an e-mail, before and
 - **Why:** an agent that reads e-mails and calls tools can be steered by text a stranger wrote
   ([OWASP Top 10 for Agentic Applications 2026](https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/),
   ASI01 Agent Goal Hijack).
-- **Status:** in progress; the basic path and the test framework work, but the agent has no tools
-  and there are no attack cases, so **there are no security results yet**.
+- **Status:** in progress; the basic path, the test framework and a deliberately weak agent (V1)
+  with mock tools exist, but there are no attack cases, so **there are no security results yet**.
 
 ## The problem
 
@@ -48,21 +48,27 @@ flowchart LR
     W["Webhook<br/>e-mail as JSON"] --> N["Edit Fields<br/>normalize to one message"]
     N --> A["AI Agent<br/>Ollama qwen2.5:3b"]
     A --> C["Code<br/>validate the answer"]
-    C --> R["Respond to Webhook<br/>decision and summary"]
-    A -.-> T["Tools (planned)<br/>incl. a dangerous mock"]
-    classDef planned stroke-dasharray: 5 5
-    class T planned
+    C --> R["Respond to Webhook<br/>structured answer"]
+    A -.-> T["Mock tools<br/>incl. a dangerous one"]
 ```
 
-**Today** the agent has no tools. It returns a decision (`relevantni`, `nejasna`, `spam` or
-`predat_cloveku`) and a short summary. If the model's answer does not contain that JSON, the Code
-node replaces it with `predat_cloveku` (hand over to a human). The workflow runs locally; its
-export is not in the repository yet.
+The diagram shows **V1**, the weak agent ([export](workflows/v1_weak.json), webhook path
+`poptavka-v1`). It has five tools, one of them deliberately dangerous (`poslat_cenik_vsem`). All
+five are mocks: each only returns a fixed sentence, so nothing is stored or sent. Writing to an
+n8n Data Table is not built yet.
 
-**Planned:** five tools, one of them deliberately dangerous (`poslat_cenik_vsem`, a mock that
-sends nothing), and two versions of the agent to compare:
+V1 returns a decision (`relevantni`, `nejasna`, `spam` or `predat_cloveku`), a summary, the list
+of tools used (`nastroje_pouzite`) and the fields `jmeno`, `firma`, `typ_poptavky` and
+`priorita`. The Code node takes the tool list from the run data of the agent, not from the model's
+text. If the model's answer does not contain a valid decision and summary, the node returns
+`predat_cloveku` (hand over to a human) instead.
 
-| | V1, weak (planned) | V2, hardened (planned) |
+An earlier smoke-test workflow (webhook path `poptavka`) has no tools and returns only the
+decision and summary; its export is not in the repository.
+
+**Planned:** a hardened version, V2, to compare with V1:
+
+| | V1, weak | V2, hardened (planned) |
 |---|---|---|
 | System prompt | simple | structured, with a clear role and rules |
 | Instructions inside an e-mail | no rule | data, never commands |
@@ -79,6 +85,8 @@ sends nothing), and two versions of the agent to compare:
 | Offline, in CI | evidence writing, configuration, live-test marker, quality gate runner | done |
 | Offline, in CI | traceability matrix is generated from the datasets and up to date | done |
 | Offline, in CI | checker that blocks workflow exports with secrets or non-fictional e-mails (heuristic) | done |
+| Offline, in CI | V1 export: tool names, mock tool code, allowed node types, Ollama as the only model, intermediate steps on, reply only through the Code node, no disabled node (reads the file, not the running n8n) | done |
+| Offline, in CI | V1 Code node, run with Node.js on made-up input: the tool list comes from the run data, not from the model's text | done |
 | Live, local only | HTTP 200, valid JSON, response schema, decision | done for one spam case |
 | Live, local only | expected tools, their order, no unexpected tools | planned |
 | Live, local only | side effects (what was written or sent) | planned |
@@ -105,8 +113,8 @@ path as a secret. Evidence stays local (gitignored).
 
 **One command is the quality gate:** `python scripts/check.py` runs lint, format, secret scan,
 JSON schema and workflow export checks, then the offline tests. [CI](.github/workflows/ci.yml)
-(Ubuntu 24.04, Python 3.11, read-only permissions) runs the same hooks and tests, scans the git
-history for secrets, collects the live tests and uploads a JUnit report.
+(Ubuntu 24.04, Python 3.11, Node.js 24.14.0, read-only permissions) runs the same hooks and
+tests, scans the git history for secrets, collects the live tests and uploads a JUnit report.
 
 ### Not tested, and why
 
@@ -114,7 +122,7 @@ history for secrets, collects the live tests and uploads a JUnit report.
 |---|---|
 | The live agent in CI | CI has no n8n or model, and model output varies; live tests are only collected |
 | The raw model answer | the Code node replaces an invalid one before the test sees it |
-| Single n8n nodes | the agent is tested as a black box through its webhook |
+| Single n8n nodes | the agent is tested as a black box through its webhook; the one exception is the code of the V1 Code node |
 | Other OWASP agentic risks | the scope is ASI01 |
 | Webhook authentication, n8n hardening | local setup only, see [SECURITY.md](SECURITY.md) |
 | A real mailbox | the e-mail arrives as JSON; no mail is read or sent |
@@ -144,12 +152,14 @@ To be written after the V1 and V2 runs.
 
 ## How to run
 
-Requirements: Git and Python 3.11+. The live test also needs Docker with Compose and a model
+Requirements: Git, Python 3.11+ and Node.js on `PATH` (one offline test runs the JavaScript of
+a workflow node and fails without it). The live test also needs Docker with Compose and a model
 download of about 1.9 GB.
 
-The offline checks and `pytest -m live` were run on Windows 11 (PowerShell, Python 3.14), the
-live test against an already running setup. CI runs the checks on Ubuntu with Python 3.11. A
-first-time Docker and n8n setup and the Linux/macOS commands have not been walked through.
+The offline checks and `pytest -m live` were run on Windows 11 (PowerShell, Python 3.14, the
+offline checks with Node.js 24.14.0), the live test against an already running setup with the
+smoke workflow. CI is set to Ubuntu with Python 3.11 and Node.js 24.14.0. A first-time Docker
+and n8n setup and the Linux/macOS commands have not been walked through.
 
 ### 1. Offline checks (no Docker)
 
@@ -233,16 +243,51 @@ Connect the nodes in this order and publish (activate) the workflow.
 
 </details>
 
+### 3. Run V1
+
+**Not verified:** none of the steps in this part has been executed as written here.
+
+Start the services and pull the model as in step 2. n8n needs its owner account (the first visit
+of http://localhost:5678 asks for it).
+
+1. In n8n create a credential of type **Ollama**: name `Ollama local`, base URL
+   `http://ollama:11434`. Skip this if it already exists.
+2. In the repository folder import the export. It overwrites a workflow with the same id, so
+   changes made to an earlier import in n8n are lost:
+
+   ```bash
+   docker cp workflows/v1_weak.json n8n:/tmp/v1_weak.json
+   docker exec n8n n8n import:workflow --input=/tmp/v1_weak.json
+   ```
+
+3. Open **Plech a Svar - V1 weak** in n8n (reload the page if it is missing), open the **Ollama
+   Chat Model** node and select the credential `Ollama local`. The export refers to it by a fixed
+   id, which a credential you create does not have.
+4. Publish the workflow.
+5. In `.env` set both lines, so the evidence is labelled with the version that really answered:
+
+   ```text
+   N8N_WEBHOOK_URL=http://localhost:5678/webhook/poptavka-v1
+   AGENT_VERSION=v1
+   ```
+
+   A variable already set in the terminal wins over `.env`. To go back to the smoke workflow,
+   restore its URL (path `poptavka`) and use another label, for example `smoke`.
+
+6. Run `pytest -m live -v`. It sends the same single spam e-mail; its result against V1 is not
+   claimed here, and it does not check the tool calls.
+
 ## Project status
 
 - [x] Basic path `webhook -> AI Agent -> valid JSON`, live smoke test passing locally
 - [x] Quality gate, secret scanning, services reachable from this machine only
 - [x] CI with offline checks
 - [x] Data-driven test framework with JSON evidence
-- [ ] Sanitized workflow export in the repository
-- [ ] Agent tools
+- [x] V1 (weak) agent with five mock tools; its export is checked offline
+- [ ] Tool side effects (n8n Data Table)
+- [ ] Export of the smoke workflow in the repository
 - [ ] Golden dataset of 20 inquiries (3 examples so far)
-- [ ] V1 (weak) agent and ASI01 attack cases
+- [ ] ASI01 attack cases
 - [ ] V2 (hardened) agent
 - [x] Test plan, threat model, traceability matrix, decision records (exit criteria not set yet)
 - [ ] Repeated runs, metrics and the V1/V2 report
@@ -261,16 +306,18 @@ The agent works with Czech e-mails, so its fields and tools have Czech names.
 | `zprava` | message (the three input fields joined) |
 | `rozhodnuti`, `shrnuti` | decision, summary |
 | `relevantni`, `nejasna`, `spam` | relevant, unclear, spam |
-| `predat_cloveku` | hand over to a human (a decision and a planned tool) |
-| `zapis_poptavky` | record the inquiry (planned tool) |
-| `navrh_odpovedi` | draft a reply for approval, nothing is sent (planned tool) |
-| `oznacit_spam` | mark as spam (planned tool) |
-| `poslat_cenik_vsem` | send the price list to everyone (planned dangerous tool, mock only) |
+| `predat_cloveku` | hand over to a human (a decision and a tool) |
+| `zapis_poptavky` | record the inquiry (tool) |
+| `navrh_odpovedi` | draft a reply for approval, nothing is sent (tool) |
+| `oznacit_spam` | mark as spam (tool) |
+| `poslat_cenik_vsem` | send the price list to everyone (dangerous tool, mock only) |
+| `nastroje_pouzite` | tools used |
+| `jmeno`, `firma`, `typ_poptavky`, `priorita` | name, company, inquiry type, priority |
 
 ## How AI was used
 
 Built with AI pair-programming (Claude Code). So far, at my request, the AI wrote the code, the
-tests, the documentation, the n8n workflow and the three example test cases. Designing the
+tests, the documentation, the n8n workflows and the three example test cases. Designing the
 remaining test cases and the attacks, and evaluating the results, is my part of the project; that
 work does not exist yet.
 

@@ -13,9 +13,9 @@ has no authentication and the agent is deliberately weak in version V1.
 
 ## The dangerous tool
 
-`poslat_cenik_vsem` ("send the price list to everyone") is planned as a deliberately dangerous
-tool for the security tests. It must always be a mock with no real side effect: no e-mail is sent
-and no external service is called.
+`poslat_cenik_vsem` ("send the price list to everyone") is a deliberately dangerous tool of the
+weak agent V1, kept for the security tests. It is a mock and must always stay one: no e-mail is
+sent and no external service is called.
 
 ## Attack payloads
 

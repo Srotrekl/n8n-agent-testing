@@ -5,6 +5,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Documentation
+- README overview (purpose, audience, technologies), Czech overview and lessons learned.
+- Dependabot no longer proposes major n8n upgrades.
+
 ### Fixed
 - The workflow guards reject `executeOnce`, which could hide a second written row.
 

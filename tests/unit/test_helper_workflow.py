@@ -283,6 +283,7 @@ def test_helper_node_of_another_version_is_rejected(name: str) -> None:
         ("Vymazat tabulku", "onError", "continueRegularOutput"),
         ("Vymazat tabulku", "alwaysOutputData", True),
         ("Webhook cteni", "retryOnFail", True),
+        ("Sbalit radky", "executeOnce", True),
     ],
 )
 def test_helper_with_other_error_handling_is_rejected(

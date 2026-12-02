@@ -101,6 +101,7 @@ ERROR_HANDLING_DEFAULTS = {
     "continueOnFail": False,  # the older form of onError
     "alwaysOutputData": False,
     "retryOnFail": False,
+    "executeOnce": False,  # true would hide further rows, for example a double write
 }
 
 

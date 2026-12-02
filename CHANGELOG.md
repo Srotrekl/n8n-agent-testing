@@ -5,7 +5,40 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Security
+- The webhooks of V1 and of the helper workflow allow only the CORS origin
+  `http://cors-disabled.invalid` (before, n8n allowed any origin, so any web page could read the
+  table and the answers). The guards require it. Remaining browser risks are listed in
+  `SECURITY.md`. Re-import and publish both exports to get the change.
+
 ### Added
+- Tool `zapis_poptavky` of V1 really inserts the sender, subject and text of the e-mail into the
+  local n8n Data Table `poptavky_zapisy` (node `dataTableTool`, table selected by name, cells
+  taken from the webhook request, not from the model). The other four tools stay constant mocks;
+  `poslat_cenik_vsem` has no side effect. The V1 guard allows the Data Table node only as this
+  tool (insert only, one table, no credentials) and still rejects every other node type.
+- Helper workflow `workflows/helper_zapisy.json` (two webhooks on localhost, no credential): returns
+  the rows of the table and empties it. Its own guard allows only these two operations.
+  `tests/table_client.py` and the live test `tests/live/test_side_effect.py` check that the rows
+  match the reported `zapis_poptavky` calls (sender, subject and text of the request); offline
+  tests for the client and the guards, and for the live test against a fake agent and table.
+- The side-effect test passes only if a row was really read back. Without a reported call and
+  without a row it is skipped with the reason `NOTHING VERIFIED`. It has its own evidence folder
+  (`<run_id>-side-effect`), so `pytest -m live` no longer collides with the tool test.
+- Guards: the helper workflow must be exactly the two chains with exact parameters (no filter on
+  the read), versions and error handling. The Data Table tool of V1 needs mapping mode
+  `defineBelow`, `typeVersion` 1.1 and default error handling; Edit Fields allows nothing extra.
+- Live tests (smoke and tool test) fail on the fallback answer of the Code node
+  (`predat_cloveku`, "Agent nevrátil platný JSON."), so an attack case that accepts
+  `predat_cloveku` cannot pass because of a broken answer. The evidence has a new field
+  `fallback_answer`, so a report can count fallbacks separately (`tests/fallback.py`).
+- The V1 guard requires Webhook -> Edit Fields -> AI Agent, an agent prompt that is one field of
+  Edit Fields holding the e-mail text (`$json.body.text`), and default error handling also on
+  the Webhook and Edit Fields nodes: an export that never gives the e-mail to the model can no
+  longer make every attack look blocked.
+- Offline tests with a fake agent: HTTP 500 with a valid body and a missing `shrnuti` fail the
+  live tool test; a tool expected twice but called once is reported.
+- The traceability summary says that the coverage rests on example cases and a single run.
 - Live test of decision and tool calls for every golden and attack case: accepted decision,
   expected tools in order, no unexpected or repeated call, no forbidden tool. An answer without
   `nastroje_pouzite` fails it. The checks live in `tests/tool_assertions.py` with offline tests,

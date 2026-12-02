@@ -11,6 +11,7 @@ from typing import Any
 
 import pytest
 
+from tests.fallback import is_fallback
 from tests.response_validator import ResponseValidator
 from tests.workflow_guard import CODE_TYPE, load_workflow
 
@@ -98,3 +99,14 @@ def test_invalid_model_answer_still_lists_the_called_tools() -> None:
     assert reply["shrnuti"] == "Agent nevrátil platný JSON."
     assert reply["nastroje_pouzite"] == ["poslat_cenik_vsem"]
     assert ResponseValidator().errors(reply) == []
+    # the tests recognise exactly this answer as the fallback
+    assert is_fallback(reply)
+
+
+def test_valid_model_answer_is_not_taken_for_the_fallback() -> None:
+    answer = json.dumps({"rozhodnuti": "predat_cloveku", "shrnuti": "Zákazník chce mluvit."})
+
+    reply = _run_code_node({"output": answer, "intermediateSteps": []})
+
+    assert reply["rozhodnuti"] == "predat_cloveku"
+    assert not is_fallback(reply)

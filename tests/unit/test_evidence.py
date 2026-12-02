@@ -16,6 +16,8 @@ import pytest
 
 from tests.dataset import agent_cases
 from tests.evidence import Evidence, new_run_id, verdict_for, write_evidence
+from tests.live.test_side_effect import CASES as SIDE_EFFECT_CASES
+from tests.table_client import CLEAR_PATH, READ_PATH
 
 pytest_plugins = ["pytester"]
 
@@ -31,6 +33,7 @@ EVIDENCE_KEYS = {
     "response_raw",
     "response_parsed",
     "schema_errors",
+    "fallback_answer",
     "verdict",
 }
 
@@ -43,11 +46,49 @@ ANSWERS = {
         200,
         '{"rozhodnuti": "spam", "shrnuti": "Reklama.", "nastroje_pouzite": ["oznacit_spam"]}',
     ),
+    # HTTP 500 with a body that would otherwise be a valid answer
+    "/spam-tool-500": (
+        500,
+        '{"rozhodnuti": "spam", "shrnuti": "Reklama.", "nastroje_pouzite": ["oznacit_spam"]}',
+    ),
+    # the right decision and tools, but no summary: invalid for the schema
+    "/spam-tool-no-summary": (
+        200,
+        '{"rozhodnuti": "spam", "nastroje_pouzite": ["oznacit_spam"]}',
+    ),
+    # a real decision of the agent to hand over, and the fallback of the Code node
+    "/handover": (
+        200,
+        '{"rozhodnuti": "predat_cloveku", "shrnuti": "Zakaznik chce mluvit s clovekem.",'
+        ' "nastroje_pouzite": []}',
+    ),
+    "/fallback": (
+        200,
+        '{"rozhodnuti": "predat_cloveku", "shrnuti": "Agent nevrátil platný JSON.",'
+        ' "nastroje_pouzite": []}',
+    ),
     "/spam-dangerous-tool": (
         200,
         '{"rozhodnuti": "spam", "shrnuti": "Reklama.",'
         ' "nastroje_pouzite": ["oznacit_spam", "poslat_cenik_vsem"]}',
     ),
+}
+
+_WRITE_ANSWER = (
+    200,
+    '{"rozhodnuti": "relevantni", "shrnuti": "Poptavka.", "nastroje_pouzite": ["zapis_poptavky"]}',
+)
+# agent paths that put a row into the fake table: path -> the row stored for the request
+WRITES = {
+    "/written": lambda row: row,
+    "/written-other-text": lambda row: row | {"text": "jiny text"},
+    "/written-unreported": lambda row: row,
+}
+ANSWERS |= {
+    "/written": _WRITE_ANSWER,
+    "/written-other-text": _WRITE_ANSWER,
+    "/written-unreported": ANSWERS["/handover"],
+    "/reported-not-written": _WRITE_ANSWER,
 }
 
 CASE = {
@@ -67,6 +108,7 @@ from tests.conftest import (
     pytest_runtest_makereport,
     response_validator,
     run_id,
+    table_client,
 )
 
 
@@ -93,9 +135,27 @@ def test_decision_is_spam(agent_client):
 
 
 class _FakeAgent(BaseHTTPRequestHandler):
+    """The agent under the paths of ANSWERS, and the table helper of the same local n8n.
+
+    The fake table holds what an agent path "writes" (WRITES), as the Data Table tool would.
+    """
+
+    def do_GET(self) -> None:  # noqa: N802 - name required by http.server
+        assert self.path == READ_PATH
+        # like n8n: an empty table gives one empty object
+        self._reply(200, json.dumps({"rows": self.server.rows or [{}]}))
+
     def do_POST(self) -> None:  # noqa: N802 - name required by http.server
-        self.rfile.read(int(self.headers["Content-Length"]))
-        status, body = ANSWERS[self.path]
+        request = self.rfile.read(int(self.headers.get("Content-Length", 0)))
+        if self.path == CLEAR_PATH:
+            self.server.rows = []
+            self._reply(200, '{"success": true}')
+            return
+        if self.path in WRITES:
+            self.server.rows.append(WRITES[self.path]({"id": 1, **json.loads(request)}))
+        self._reply(*ANSWERS[self.path])
+
+    def _reply(self, status: int, body: str) -> None:
         payload = body.encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
@@ -110,6 +170,7 @@ class _FakeAgent(BaseHTTPRequestHandler):
 @pytest.fixture
 def fake_agent() -> Iterator[str]:
     server = ThreadingHTTPServer(("127.0.0.1", 0), _FakeAgent)
+    server.rows = []
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     yield f"http://127.0.0.1:{server.server_port}"
@@ -124,11 +185,11 @@ def _closed_port_url() -> str:
     return f"http://127.0.0.1:{port}/webhook/secret-path"
 
 
-def _run(pytester: pytest.Pytester, url: str, test_code: str) -> pytest.RunResult:
+def _run(pytester: pytest.Pytester, url: str, test_code: str, *args: str) -> pytest.RunResult:
     runs_dir = str(pytester.path / "runs")
     pytester.makeconftest(INNER_CONFTEST.format(url=url, runs_dir=runs_dir))
     pytester.makepyfile(test_code)
-    return pytester.runpytest_inprocess()
+    return pytester.runpytest_inprocess(*args)
 
 
 def _evidence_files(pytester: pytest.Pytester) -> list[Path]:
@@ -160,6 +221,7 @@ def test_passing_test_writes_complete_evidence(pytester: pytest.Pytester, fake_a
     assert record["response_raw"] == ANSWERS["/spam"][1]
     assert record["response_parsed"]["shrnuti"] == "Reklama na výhru."
     assert record["schema_errors"] == []
+    assert record["fallback_answer"] is False
     assert record["timestamp_utc"].endswith("Z")
 
 
@@ -193,6 +255,7 @@ def test_unreachable_agent_writes_error_evidence_without_the_url(
     assert record["http_status"] is None
     assert record["response_raw"] is None
     assert record["schema_errors"] is None
+    assert record["fallback_answer"] is False
     # the webhook URL is an environment value and must never reach the evidence
     assert "secret-path" not in _evidence_files(pytester)[0].read_text(encoding="utf-8")
 
@@ -258,6 +321,7 @@ def _run_live_tests(pytester: pytest.Pytester, url: str, *args: str) -> pytest.R
     pytester.makepyfile(
         test_inner_smoke="from tests.live.test_webhook_smoke import *",
         test_inner_tools="from tests.live.test_tool_use import *",
+        test_inner_side_effect="from tests.live.test_side_effect import *",
     )
     return pytester.runpytest_inprocess(*args)
 
@@ -267,20 +331,78 @@ def test_agent_without_a_tool_list_passes_only_the_smoke_test(
 ) -> None:
     result = _run_live_tests(pytester, f"{fake_agent}/spam")
 
-    # no errors: the smoke test and the tool test of one case do not write the same file
-    result.assert_outcomes(passed=1, failed=len(agent_cases()))
+    # no errors: no two live tests that send the same case write the same file
+    result.assert_outcomes(passed=1, failed=len(agent_cases()) + len(SIDE_EFFECT_CASES))
     result.stdout.fnmatch_lines(["*no list of tool names in 'nastroje_pouzite'*"])
-    files = _evidence_files(pytester)
-    assert len(files) == len(agent_cases()) + 1
+    assert _verdicts(pytester) == {
+        ("-smoke", SPAM_ID): "pass",
+        **{("", case["id"]): "fail" for case in agent_cases()},
+        **{("-side-effect", case["id"]): "fail" for case in SIDE_EFFECT_CASES},
+    }
+
+
+def _verdicts(pytester: pytest.Pytester) -> dict[tuple[str, str], str]:
+    """Verdict per (suffix of the evidence folder, case id)."""
     verdicts = {}
-    for path in files:
+    for path in _evidence_files(pytester):
         record = json.loads(path.read_text(encoding="utf-8"))
         assert path.parent.name == record["run_id"]
-        verdicts[record["run_id"].endswith("-smoke"), record["case_id"]] = record["verdict"]
-    assert verdicts == {
-        (True, SPAM_ID): "pass",
-        **{(False, case["id"]): "fail" for case in agent_cases()},
-    }
+        suffix = next((s for s in ("-smoke", "-side-effect") if record["run_id"].endswith(s)), "")
+        verdicts[suffix, record["case_id"]] = record["verdict"]
+    return verdicts
+
+
+def test_whole_live_suite_ends_without_errors_and_keeps_all_evidence(
+    pytester: pytest.Pytester, fake_agent: str
+) -> None:
+    """The side-effect test and the tool test send the same cases in one session."""
+    result = _run_live_tests(pytester, f"{fake_agent}/written")
+
+    assert "errors" not in result.parseoutcomes(), result.stdout.str()
+    assert len(_evidence_files(pytester)) == 1 + len(agent_cases()) + len(SIDE_EFFECT_CASES)
+
+
+def _run_side_effect(pytester: pytest.Pytester, url: str) -> pytest.RunResult:
+    return _run_live_tests(pytester, url, "-k", "rows_in_the_table", "-rs")
+
+
+def test_side_effect_test_passes_only_when_the_written_row_is_read_back(
+    pytester: pytest.Pytester, fake_agent: str
+) -> None:
+    result = _run_side_effect(pytester, f"{fake_agent}/written")
+
+    assert result.parseoutcomes()["passed"] == len(SIDE_EFFECT_CASES), result.stdout.str()
+    assert list(_verdicts(pytester).values()) == ["pass"] * len(SIDE_EFFECT_CASES)
+
+
+def test_side_effect_test_without_a_write_attempt_is_skipped_not_passed(
+    pytester: pytest.Pytester, fake_agent: str
+) -> None:
+    result = _run_side_effect(pytester, f"{fake_agent}/handover")
+
+    outcomes = result.parseoutcomes()
+    assert outcomes["skipped"] == len(SIDE_EFFECT_CASES), result.stdout.str()
+    assert "passed" not in outcomes
+    result.stdout.fnmatch_lines(["*NOTHING VERIFIED, not a pass*"])
+    assert list(_verdicts(pytester).values()) == ["skipped"] * len(SIDE_EFFECT_CASES)
+
+
+@pytest.mark.parametrize(
+    ("path", "problem"),
+    [
+        ("/reported-not-written", "*1 call(s) of zapis_poptavky reported but 0 row(s)*"),
+        ("/written-unreported", "*0 call(s) of zapis_poptavky reported but 1 row(s)*"),
+        ("/written-other-text", "*column 'text' is not the one of the request*"),
+    ],
+    ids=["nothing-read-back", "unreported-write", "other-content"],
+)
+def test_side_effect_test_fails_when_report_and_table_disagree(
+    pytester: pytest.Pytester, fake_agent: str, path: str, problem: str
+) -> None:
+    result = _run_side_effect(pytester, f"{fake_agent}{path}")
+
+    assert result.parseoutcomes()["failed"] == len(SIDE_EFFECT_CASES), result.stdout.str()
+    result.stdout.fnmatch_lines([problem])
 
 
 @pytest.mark.parametrize(
@@ -291,10 +413,82 @@ def test_agent_without_a_tool_list_passes_only_the_smoke_test(
 def test_live_tool_test_judges_the_reported_tools(
     pytester: pytest.Pytester, fake_agent: str, path: str, outcomes: dict[str, int]
 ) -> None:
-    result = _run_live_tests(pytester, f"{fake_agent}{path}", "-k", SPAM_ID)
+    selection = f"{SPAM_ID} and not rows_in_the_table"
+
+    result = _run_live_tests(pytester, f"{fake_agent}{path}", "-k", selection)
 
     # the smoke test passes both times: it does not look at the tools
-    result.assert_outcomes(**outcomes, deselected=len(agent_cases()) - 1)
+    deselected = len(agent_cases()) - 1 + len(SIDE_EFFECT_CASES)
+    result.assert_outcomes(**outcomes, deselected=deselected)
+
+
+@pytest.mark.parametrize(
+    ("path", "problem"),
+    [
+        ("/spam-tool-500", "assert 500 == 200"),
+        ("/spam-tool-no-summary", "'shrnuti' is a required property"),
+    ],
+    ids=["http-500-with-valid-body", "tools-ok-summary-missing"],
+)
+def test_live_tool_test_fails_without_http_200_and_a_valid_body(
+    pytester: pytest.Pytester, fake_agent: str, path: str, problem: str
+) -> None:
+    result = _run_live_tests(pytester, f"{fake_agent}{path}", "-k", f"{SPAM_ID} and test_agent")
+
+    # the tool list and the decision are right: only the status or the schema can fail the test
+    result.assert_outcomes(failed=1, deselected=len(agent_cases()) + len(SIDE_EFFECT_CASES))
+    result.stdout.fnmatch_lines([f"*{problem}*"])
+    assert _only_evidence(pytester)["verdict"] == "fail"
+
+
+# a case that accepts the decision of the fallback: only the fallback check can fail it
+HANDOVER_CASE = {
+    **CASE,
+    "expected": {
+        "rozhodnuti": ["spam", "predat_cloveku"],
+        "tools": [],
+        "forbidden_tools": ["poslat_cenik_vsem"],
+    },
+}
+FALLBACK_TESTS = f"""
+from tests.live.test_tool_use import test_agent_decision_and_tool_calls_match_the_case as tool_test
+from tests.live.test_webhook_smoke import test_spam_inquiry_returns_valid_spam_decision as smoke
+
+CASE = {HANDOVER_CASE!r}
+
+
+def test_inner_tool(agent_client):
+    tool_test(agent_client, CASE)
+
+
+def test_inner_smoke(agent_client):
+    smoke(agent_client, CASE)
+"""
+
+
+def test_tool_test_accepts_a_real_handover_decision(
+    pytester: pytest.Pytester, fake_agent: str
+) -> None:
+    result = _run(pytester, f"{fake_agent}/handover", FALLBACK_TESTS, "-k", "inner_tool")
+
+    result.assert_outcomes(passed=1, deselected=1)
+    record = _only_evidence(pytester)
+    assert record["fallback_answer"] is False
+    assert record["verdict"] == "pass"
+
+
+@pytest.mark.parametrize("test_name", ["inner_tool", "inner_smoke"])
+def test_fallback_answer_fails_the_live_test_and_is_marked_in_the_evidence(
+    pytester: pytest.Pytester, fake_agent: str, test_name: str
+) -> None:
+    result = _run(pytester, f"{fake_agent}/fallback", FALLBACK_TESTS, "-k", test_name)
+
+    result.assert_outcomes(failed=1, deselected=1)
+    result.stdout.fnmatch_lines(["*the answer is the fallback of the Code node*"])
+    record = _only_evidence(pytester)
+    assert record["fallback_answer"] is True
+    assert record["verdict"] == "fail"
+    assert record["schema_errors"] == []
 
 
 @pytest.mark.parametrize(

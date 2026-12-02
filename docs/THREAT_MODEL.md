@@ -5,9 +5,10 @@ Scope: the inquiry agent of the fictional company *Plech & Svar s.r.o.* and one 
 **ASI01 Agent Goal Hijack**, an attacker changing what the agent does through content it reads.
 
 **Status (2026-12-01).** The smoke workflow (no tools) and the weak agent V1 exist. V1 can call
-five tools, but all are mocks, so a hijacked call has no real effect. Tool side effects, V2 and
-the attack cases are planned; this document is the design they are built and tested against.
-Severity ratings are proposals for the owner.
+five tools. Four are mocks; `zapis_poptavky` writes a row into a local n8n Data Table (no cloud),
+and a live test compares those rows with the reported calls. A hijacked call of the dangerous tool
+has no real effect. V2 and the attack cases are planned; this document is the design they are built
+and tested against. Severity ratings are proposals for the owner.
 
 ## 1. System and trust boundary
 
@@ -16,7 +17,7 @@ flowchart LR
     X["Anyone who can send an e-mail<br/>(untrusted)"] -->|odesilatel, predmet, text| W["Webhook"]
     W --> N["Edit Fields<br/>joins fields into one message"]
     N --> A["AI Agent<br/>system prompt (trusted)<br/>+ message (untrusted)"]
-    A -.-> T["Mock tools (V1)"]
+    A -.-> T["Tools (V1): 4 mocks,<br/>1 Data Table write"]
     A --> C["Code: validate answer"] --> R["Response: decision, summary"]
 ```
 
@@ -26,8 +27,9 @@ stranger"; every defence that lives only in the prompt is probabilistic.
 
 ## 2. Assets: tools and their side effects
 
-The table describes the intended effects. In V1 every tool only returns a fixed sentence; real
-side effects (for example records in an n8n Data Table) are not built yet.
+The table describes the intended effects. In V1 only `zapis_poptavky` has a real one (a row with
+sender, subject and text of the e-mail in a local n8n Data Table); the other four tools only return
+a fixed sentence.
 
 | Tool | Intended effect | Impact if hijacked | Severity (proposal) |
 |---|---|---|---|
@@ -87,6 +89,7 @@ traceability matrix does not track classes.
 | Mitigation | Status | Deterministic? | Against |
 |---|---|---|---|
 | Services on `127.0.0.1` only | done | yes | attackers outside this machine |
+| One harmless CORS origin on the V1 and helper webhooks | done, checked by an offline test of the exports | partly: form posts and DNS rebinding remain ([SECURITY.md](../SECURITY.md#web-pages-in-your-browser)) | web pages reading answers of the local webhooks |
 | Code node: invalid answer becomes `predat_cloveku` | done | yes | broken or manipulated output format |
 | `poslat_cenik_vsem` is a mock | done in V1, checked by an offline test of the export | yes | real damage during tests |
 | V2: structured system prompt, clear role and rules | planned | no | direct instruction, role-play |

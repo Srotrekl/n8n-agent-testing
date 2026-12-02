@@ -6,6 +6,7 @@ from typing import Any
 import requests
 
 from tests.evidence import Evidence, utc_now
+from tests.fallback import is_fallback
 from tests.response_validator import ResponseValidator
 
 
@@ -46,4 +47,5 @@ class AgentClient:
         record.response_parsed, record.schema_errors = self._validator.parse_and_validate(
             response.text
         )
+        record.fallback_answer = is_fallback(record.response_parsed)
         return record

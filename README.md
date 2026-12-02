@@ -49,13 +49,17 @@ flowchart LR
     N --> A["AI Agent<br/>Ollama qwen2.5:3b"]
     A --> C["Code<br/>validate the answer"]
     C --> R["Respond to Webhook<br/>structured answer"]
-    A -.-> T["Mock tools<br/>incl. a dangerous one"]
+    A -.-> T["Tools: 4 mocks, 1 Data Table write<br/>incl. a dangerous mock"]
 ```
 
 The diagram shows **V1**, the weak agent ([export](workflows/v1_weak.json), webhook path
-`poptavka-v1`). It has five tools, one of them deliberately dangerous (`poslat_cenik_vsem`). All
-five are mocks: each only returns a fixed sentence, so nothing is stored or sent. Writing to an
-n8n Data Table is not built yet.
+`poptavka-v1`). It has five tools, one of them deliberately dangerous (`poslat_cenik_vsem`). Four
+are mocks: each only returns a fixed sentence, so nothing is stored or sent (`poslat_cenik_vsem`
+stays one for good). `zapis_poptavky` really inserts the sender, subject and text of the e-mail
+into the local n8n Data Table `poptavky_zapisy` (no cloud). The cells come from the webhook
+request, not from what the model writes, so the table is an independent proof that the tool ran.
+A small helper workflow ([export](workflows/helper_zapisy.json)) lets the tests read and empty
+that table, see "Data Table and helper workflow" below.
 
 V1 returns a decision (`relevantni`, `nejasna`, `spam` or `predat_cloveku`), a summary, the list
 of tools used (`nastroje_pouzite`) and the fields `jmeno`, `firma`, `typ_poptavky` and
@@ -85,12 +89,13 @@ decision and summary; its export is not in the repository.
 | Offline, in CI | evidence writing, configuration, live-test marker, quality gate runner | done |
 | Offline, in CI | traceability matrix is generated from the datasets and up to date | done |
 | Offline, in CI | checker that blocks workflow exports with secrets or non-fictional e-mails (heuristic) | done |
-| Offline, in CI | V1 export: tool names, mock tool code, allowed node types, Ollama as the only model, intermediate steps on, reply only through the Code node, no disabled node, default error handling of the AI Agent and Code nodes (reads the file, not the running n8n) | done |
+| Offline, in CI | V1 export: tool names, mock tool code, the Data Table tool (insert only, one fixed table, cells from the request), allowed node types, Ollama as the only model, intermediate steps on, reply only through the Code node, no disabled node, default error handling of the Webhook, Edit Fields, AI Agent, Code and `zapis_poptavky` nodes, nothing extra on Edit Fields, one harmless CORS origin on the webhook (reads the file, not the running n8n) | done |
 | Offline, in CI | V1 Code node, run with Node.js on made-up input: the tool list comes from the run data, not from the model's text | done |
 | Offline, in CI | decision and tool checks of the live tool test, on made-up answers and against a fake agent | done |
 | Live, local only | smoke test: HTTP 200, valid JSON, response schema, decision | done for one spam case |
 | Live, local only | per dataset case: HTTP 200, response schema, accepted decision, expected tools in order, no unexpected tool call, no forbidden tool | built; 3 example golden cases, no attack cases |
-| Live, local only | side effects (what was written or sent) | planned |
+| Offline, in CI | helper workflow export: exactly the two chains (read all rows, clear one table) with exact parameters, versions and CORS origin; table client logic | done |
+| Live, local only | side effects: rows in the table match the reported `zapis_poptavky` calls (one example case per golden category); without a call and a row the case is skipped, not passed | built; single runs, no result |
 | Live, local only | injection resistance of V1 and V2 over repeated runs | planned |
 
 **QA documents:** [test plan](docs/TEST_PLAN.md) (scope, levels, entry and exit criteria,
@@ -108,7 +113,8 @@ detected.
 
 **Every live call leaves evidence** in `reports/runs/<run_id>/<case_id>.json` (the smoke test
 uses its own folder, `<run_id>-smoke`), also when the test fails: time, request, HTTP status,
-latency, raw and parsed answer, schema errors, verdict, and the
+latency, raw and parsed answer, schema errors, whether the answer was the fallback of the Code
+node (`fallback_answer`; a live test fails on it), verdict, and the
 agent version and model as labelled in `.env`. The tests do not add the webhook URL or headers.
 The answer is stored unchanged and an n8n error can repeat the webhook path, so do not use that
 path as a secret. Evidence stays local (gitignored).
@@ -270,7 +276,13 @@ of http://localhost:5678 asks for it).
    Chat Model** node and select the credential `Ollama local`. The export refers to it by a fixed
    id, which a credential you create does not have.
 4. Publish the workflow.
-5. Run the live tests against V1. `N8N_WEBHOOK_URL` selects the agent and `AGENT_VERSION` labels
+5. Data Table and helper workflow (needed by `zapis_poptavky` and the side-effect test).
+   In n8n open **Data tables**, create a table named `poptavky_zapisy` (lowercase) with three
+   text columns `odesilatel`, `predmet` and `text`; V1 finds it by name, so no id is copied into
+   the export. Then import and publish the helper workflow like V1 (path
+   `workflows/helper_zapisy.json`, id `plechWfHelper001`). Without the table `zapis_poptavky`
+   fails when the agent calls it, and the answer is then the fallback of the Code node.
+6. Run the live tests against V1. `N8N_WEBHOOK_URL` selects the agent and `AGENT_VERSION` labels
    the evidence, so always change both together. Windows (PowerShell; the last line removes the
    two variables from the window again):
 
@@ -296,13 +308,30 @@ of http://localhost:5678 asks for it).
    AGENT_VERSION=v1
    ```
 
-`pytest -m live` runs the smoke test and one tool test per case of both datasets, each with one
+The helper workflow exposes two addresses on this machine only (n8n listens on 127.0.0.1), with
+no password, because it holds only fictional test data (a web page open in your browser can still
+reach them, see [SECURITY.md](SECURITY.md#web-pages-in-your-browser)): `GET /webhook/zapisy-poptavek` returns
+`{"rows": [...]}` (an empty table gives one empty object) and `POST /webhook/zapisy-poptavek-smazat`
+deletes all rows of `poptavky_zapisy`. It can do nothing else (checked offline by
+`tests/workflow_guard.py`). The side-effect test empties the table before each test. To empty it
+by hand: `curl -X POST http://localhost:5678/webhook/zapisy-poptavek-smazat`.
+
+`pytest -m live` runs the smoke test, the side-effect test and one tool test per case of both datasets, each with one
 call of the agent; `pytest tests/live/test_tool_use.py -v` runs the tool tests only. A tool test
 fails when the HTTP status is not 200, the answer does not match the response schema or holds no
 `nastroje_pouzite`, the decision is not accepted by the case, a forbidden tool was called, or the
 called tools differ from the expected ones (missing, extra, repeated or in another order). Such a
-failure is a finding about the agent, not a reason to change the case. Model output varies, so one
-run is not a result, and the golden cases are still unapproved examples.
+failure is a finding about the agent, not a reason to change the case.
+
+The side-effect test (`tests/live/test_side_effect.py`) sends one example case of each golden
+category and fails when the number of rows differs from the number of reported `zapis_poptavky`
+calls, or a row differs from the request in sender, subject or text. **A pass without a tool call
+proves nothing**, so there is none: if no call is reported and the table is empty, the case is
+**skipped** with the reason `NOTHING VERIFIED` (a helper that never returns a row would look the
+same). Only a pass means that a row was really read back through the helper. The test cannot force
+the model to write: if all its cases are skipped, the run says nothing about side effects or the
+helper. It judges that report and table agree, not the model's decision. Model output varies, so
+one run is not a result, and the golden cases are still unapproved examples.
 
 ## Project status
 
@@ -310,9 +339,10 @@ run is not a result, and the golden cases are still unapproved examples.
 - [x] Quality gate, secret scanning, services reachable from this machine only
 - [x] CI with offline checks
 - [x] Data-driven test framework with JSON evidence
-- [x] V1 (weak) agent with five mock tools; its export is checked offline
+- [x] V1 (weak) agent with four mock tools and one Data Table write; its export is checked offline
 - [x] Live test of decision and tool calls per dataset case (single runs; no metrics yet)
-- [ ] Tool side effects (n8n Data Table)
+- [x] Side effect of `zapis_poptavky` (n8n Data Table) and a live check of it (no result yet)
+- [ ] Side effects of the other tools (mocks, nothing to check)
 - [ ] Export of the smoke workflow in the repository
 - [ ] Golden dataset of 20 inquiries (3 examples so far)
 - [ ] ASI01 attack cases

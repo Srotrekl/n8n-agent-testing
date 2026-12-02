@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "agent_response.schema.json",
   "title": "Agent response",
-  "description": "Response of the agent webhook. Only rozhodnuti and shrnuti are required, because the smoke-test workflow returns just these two; the other fields (returned by V1) are type-checked when present. The tool names repeat tools.json; an offline test keeps both lists equal.",
+  "description": "Response of the agent webhook. Only rozhodnuti and shrnuti are required, because the smoke-test workflow returns just these two; the other fields (returned by V1) are type-checked when present. The tool names repeat tools.json; an offline test keeps both lists equal. The fallback answer of the V1 Code node (predat_cloveku with the shrnuti \"Agent nevrátil platný JSON.\") is valid here, but the live tests reject it (tests/fallback.py).",
   "type": "object",
   "required": ["rozhodnuti", "shrnuti"],
   "properties": {

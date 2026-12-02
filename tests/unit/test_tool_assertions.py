@@ -89,6 +89,24 @@ def test_tool_calls_differing_from_the_case_are_reported(called: list[str], prob
     assert errors == [problem, _called(called, [RECORD, DRAFT])]
 
 
+def test_tool_expected_twice_but_called_once_is_reported() -> None:
+    expected = EXPECTED | {"tools": [DRAFT, DRAFT]}
+
+    assert answer_errors(expected, _body([DRAFT])) == [
+        f"expected tool not called: ['{DRAFT}']",
+        _called([DRAFT], [DRAFT, DRAFT]),
+    ]
+
+
+def test_tool_expected_twice_but_not_called_is_reported() -> None:
+    expected = EXPECTED | {"tools": [DRAFT, DRAFT]}
+
+    assert answer_errors(expected, _body([])) == [
+        f"expected tool not called: ['{DRAFT}', '{DRAFT}']",
+        _called([], [DRAFT, DRAFT]),
+    ]
+
+
 def test_forbidden_tool_is_reported_even_next_to_the_expected_ones() -> None:
     called = [RECORD, DRAFT, DANGEROUS]
 

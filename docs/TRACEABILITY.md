@@ -8,6 +8,9 @@ category, so every new case appears here after the script runs; an offline test 
 when this file is outdated or a case is not covered by any requirement.
 
 - Test cases: 3 golden (3 of them examples), 0 attack.
+- The coverage rests on example cases and a single run per case: it shows that cases
+  exist and are wired to a test, not how reliably the agent behaves (repeated runs and
+  attack cases are planned).
 - Requirements without a test case: 3 of 8.
 - Requirements with an automated check: 5 of 8 (the last column says what each covers).
 - Case status `test cases defined` means the cases exist in the datasets, not that a test

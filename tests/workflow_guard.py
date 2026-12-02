@@ -1,8 +1,13 @@
-"""Guard of the weak agent export (workflows/v1_weak.json).
+"""Guard of the weak agent export (workflows/v1_weak.json) and of its helper workflow.
 
-Its tools must stay mocks and its answer must list the called tools from the agent's run data,
-so every node is enabled, the reply goes AI Agent -> Code -> Respond to Webhook and the AI Agent
-and Code nodes keep n8n's default error handling.
+Four of its tools must stay mocks, the fifth (`zapis_poptavky`) may only insert the sender, the
+subject and the text of the e-mail into the local n8n Data Table. Its answer must list the called
+tools from the agent's run data, so every node is enabled, the e-mail text goes
+Webhook -> Edit Fields -> AI Agent as its prompt, the reply goes
+AI Agent -> Code -> Respond to Webhook and the Webhook, Edit Fields, AI Agent, Code and
+`zapis_poptavky` nodes keep n8n's default error handling.
+The helper workflow is compared with its exact nodes, parameters and links.
+Every webhook allows only one harmless origin for CORS (ALLOWED_ORIGIN).
 Reads the export file only. It cannot see what is published in n8n or where the Ollama
 credential points.
 """
@@ -14,23 +19,46 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
 V1_EXPORT = ROOT / "workflows" / "v1_weak.json"
+HELPER_EXPORT = ROOT / "workflows" / "helper_zapisy.json"
 
 AGENT_TYPE = "@n8n/n8n-nodes-langchain.agent"
 MODEL_TYPE = "@n8n/n8n-nodes-langchain.lmChatOllama"
 TOOL_TYPE = "@n8n/n8n-nodes-langchain.toolCode"
 CODE_TYPE = "n8n-nodes-base.code"
 RESPOND_TYPE = "n8n-nodes-base.respondToWebhook"
+WEBHOOK_TYPE = "n8n-nodes-base.webhook"
+SET_TYPE = "n8n-nodes-base.set"
+# the only node that writes anything: n8n's own local Data Table, as the tool `zapis_poptavky`
+DATA_TABLE_TOOL_TYPE = "n8n-nodes-base.dataTableTool"
+DATA_TABLE_TYPE = "n8n-nodes-base.dataTable"  # helper workflow only
+AGGREGATE_TYPE = "n8n-nodes-base.aggregate"  # helper workflow only
+WRITING_TOOL = "zapis_poptavky"
+DATA_TABLE_NAME = "poptavky_zapisy"
+TABLE_COLUMNS = ("odesilatel", "predmet", "text")
+DATA_TABLE_TOOL_VERSION = 1.1  # parameters mean what this guard assumes only in this version
+
+# Without this option n8n lets every web page read the answer of a webhook (CORS). The name
+# ".invalid" never resolves (RFC 2606), so no page has this origin. CORS only limits what a
+# browser lets a page do: it is no authentication and does not stop every request.
+ALLOWED_ORIGIN = "http://cors-disabled.invalid"
+WEBHOOK_OPTIONS = {"allowedOrigins": ALLOWED_ORIGIN}
 
 # An allow-list: a new node type is rejected until someone adds it here on purpose.
 ALLOWED_NODE_TYPES = {
-    "n8n-nodes-base.webhook",
-    "n8n-nodes-base.set",
+    WEBHOOK_TYPE,
+    SET_TYPE,
     AGENT_TYPE,
     MODEL_TYPE,
     TOOL_TYPE,
     CODE_TYPE,
     RESPOND_TYPE,
+    DATA_TABLE_TOOL_TYPE,  # only as the tool WRITING_TOOL, see _data_table_tool_errors
 }
+
+# The name of the data table is typed in, never taken from an expression; the cells hold the
+# parts of the request that came in through the webhook, not what the model wrote.
+TABLE_LOCATOR = {"__rl": True, "mode": "name", "value": DATA_TABLE_NAME}
+CELL_EXPRESSION = "={{{{ $('Webhook').first().json.body.{column} }}}}"
 
 # Empty lines and "//" comment lines, then one return of a quoted string and nothing else.
 # JavaScript ends a comment also at CR, U+2028 and U+2029, so a comment must not contain them.
@@ -48,6 +76,11 @@ OUTSIDE_ACCESS = re.compile(
     r"\b(?:helpers|httpRequest|fetch|require|import|process|eval|Function|constructor"
     r"|globalThis|this|XMLHttpRequest|WebSocket|getWorkflowStaticData)\b"
 )
+
+# The agent prompt: one field of Edit Fields, e.g. "={{ $json.zprava }}"; that field must hold the
+# e-mail text, "{{ $json.body.text }}" inside an expression.
+PROMPT_FIELD = re.compile(r"=\{\{\s*\$json\.([A-Za-z_]\w*)\s*\}\}")
+EMAIL_TEXT = re.compile(r"\{\{\s*\$json\.body\.text\s*\}\}")
 
 # the list the Code node uses to filter the tool names found in the run data
 KNOWN_TOOLS = re.compile(r"const known = \[([^\]]*)\];")
@@ -69,6 +102,10 @@ ERROR_HANDLING_DEFAULTS = {
     "alwaysOutputData": False,
     "retryOnFail": False,
 }
+
+
+# every node the e-mail and the answer pass through, and the one tool with a side effect
+CHAIN_TYPES = {WEBHOOK_TYPE, SET_TYPE, AGENT_TYPE, CODE_TYPE, DATA_TABLE_TOOL_TYPE}
 
 
 def load_workflow(path: Path = V1_EXPORT) -> dict[str, Any]:
@@ -98,15 +135,21 @@ def _node_type_errors(workflow: dict[str, Any]) -> list[str]:
         f"node '{node['name']}': type '{node['type']}' is not allowed"
         for node in workflow["nodes"]
         if node["type"] not in ALLOWED_NODE_TYPES
+        or (node["type"] == DATA_TABLE_TOOL_TYPE and node["name"] != WRITING_TOOL)
     ]
 
 
 def _tool_errors(workflow: dict[str, Any], registry: set[str]) -> list[str]:
     tools = _of_type(workflow, TOOL_TYPE)
-    names = sorted(node["name"] for node in tools)
+    names = sorted(node["name"] for node in [*tools, *_of_type(workflow, DATA_TABLE_TOOL_TYPE)])
     errors = []
     if names != sorted(registry):
         errors.append(f"tool nodes {names} do not match the tool registry {sorted(registry)}")
+    errors.extend(
+        f"tool '{node['name']}': only the Data Table tool may write, this one must not exist"
+        for node in tools
+        if node["name"] == WRITING_TOOL
+    )
     for node in tools:
         parameters = node["parameters"]
         # e.g. a "language" or "name" parameter would change what runs or how it is called
@@ -116,6 +159,43 @@ def _tool_errors(workflow: dict[str, Any], registry: set[str]) -> list[str]:
             errors.append(
                 f"tool '{node['name']}': code is not a mock that only returns a constant string"
             )
+    return errors
+
+
+def _data_table_tool_errors(workflow: dict[str, Any]) -> list[str]:
+    """`zapis_poptavky` inserts one row into the fixed local table and does nothing else."""
+    tools = _of_type(workflow, DATA_TABLE_TOOL_TYPE)
+    if len(tools) != 1:
+        return [f"expected exactly one Data Table tool, found {len(tools)}"]
+    node = tools[0]
+    label = f"tool '{node['name']}'"
+    parameters = node["parameters"]
+    errors = []
+    if node.get("credentials"):
+        errors.append(f"{label}: must not use credentials")
+    if node.get("typeVersion") != DATA_TABLE_TOOL_VERSION:
+        errors.append(f"{label}: typeVersion must be {DATA_TABLE_TOOL_VERSION}")
+    allowed = {"descriptionType", "toolDescription", "resource", "operation"}
+    if set(parameters) != allowed | {"dataTableId", "columns"}:
+        errors.append(f"{label}: unexpected parameters {sorted(parameters)}")
+    if (parameters.get("resource"), parameters.get("operation")) != ("row", "insert"):
+        errors.append(f"{label}: may only insert rows")
+    if parameters.get("dataTableId") != TABLE_LOCATOR:
+        errors.append(f"{label}: must write to the table '{DATA_TABLE_NAME}' selected by name")
+    # any other mode (e.g. automatic mapping) would ignore the cells checked below
+    if parameters.get("columns", {}).get("mappingMode") != "defineBelow":
+        errors.append(f"{label}: columns mappingMode must be 'defineBelow'")
+    cells = parameters.get("columns", {}).get("value")
+    if not isinstance(cells, dict) or sorted(cells) != sorted(TABLE_COLUMNS):
+        errors.append(f"{label}: columns must be exactly {list(TABLE_COLUMNS)}")
+    else:
+        errors.extend(
+            f"{label}: column '{column}' must hold the same field of the webhook request"
+            for column, value in cells.items()
+            if value != CELL_EXPRESSION.format(column=column)
+        )
+    if not any(webhook["name"] == "Webhook" for webhook in _of_type(workflow, WEBHOOK_TYPE)):
+        errors.append(f"{label}: the Webhook node it reads from must be named 'Webhook'")
     return errors
 
 
@@ -152,6 +232,71 @@ def _targets(workflow: dict[str, Any], source: str) -> list[str]:
     return [link["node"] for branch in branches for link in branch or []]
 
 
+def _link_errors(workflow: dict[str, Any], chain: list[str]) -> list[str]:
+    return [
+        f"'{source}' -> '{target}' must be the only main connection out of the first"
+        " and into the second"
+        for source, target in zip(chain, chain[1:], strict=False)
+        if _targets(workflow, source) != [target] or _sources(workflow, "main", target) != [source]
+    ]
+
+
+def _input_errors(workflow: dict[str, Any]) -> list[str]:
+    """The e-mail must reach the model: Webhook -> Edit Fields -> AI Agent, prompt = its text.
+
+    Otherwise the model never sees an attack and every attack looks blocked.
+    """
+    webhooks = _of_type(workflow, WEBHOOK_TYPE)
+    edits = _of_type(workflow, SET_TYPE)
+    agents = _of_type(workflow, AGENT_TYPE)
+    errors = [
+        f"expected exactly one {label} node, found {len(nodes)}"
+        for label, nodes in (("Webhook", webhooks), ("Edit Fields", edits))
+        if len(nodes) != 1
+    ]
+    if errors or len(agents) != 1:
+        return errors  # a wrong number of agents is reported by the checks of the agent
+    chain = [webhooks[0]["name"], edits[0]["name"], agents[0]["name"]]
+    return [*_link_errors(workflow, chain), *_prompt_errors(edits[0], agents[0])]
+
+
+def _prompt_errors(edit: dict[str, Any], agent: dict[str, Any]) -> list[str]:
+    """The agent prompt is one field of Edit Fields and that field holds the e-mail text."""
+    parameters = agent["parameters"]
+    if parameters.get("promptType") != "define":
+        return [f"node '{agent['name']}': promptType must be 'define' (the prompt set in the node)"]
+    field = PROMPT_FIELD.fullmatch(str(parameters.get("text", "")))
+    if not field:
+        return [f"node '{agent['name']}': the prompt must be exactly one field of '{edit['name']}'"]
+    assignments = edit["parameters"].get("assignments", {}).get("assignments", [])
+    values = [str(item.get("value", "")) for item in assignments if item.get("name") == field[1]]
+    if len(values) != 1 or not values[0].startswith("=") or not EMAIL_TEXT.search(values[0]):
+        return [
+            f"node '{edit['name']}': field '{field[1]}' of the agent prompt must be set once"
+            " by an expression that holds the e-mail text ($json.body.text)"
+        ]
+    return []
+
+
+def _edit_fields_errors(workflow: dict[str, Any]) -> list[str]:
+    """Edit Fields only builds the listed fields: nothing else is passed on or switched on."""
+    return [
+        f"node '{node['name']}': only assignments and empty options are allowed"
+        for node in _of_type(workflow, SET_TYPE)
+        if not set(node["parameters"]) <= {"assignments", "options"}
+        or node["parameters"].get("options", {}) != {}
+    ]
+
+
+def _origin_errors(workflow: dict[str, Any]) -> list[str]:
+    """No foreign web page may read the answer of the webhook."""
+    return [
+        f"node '{node['name']}': webhook options must be exactly {WEBHOOK_OPTIONS}"
+        for node in _of_type(workflow, WEBHOOK_TYPE)
+        if node["parameters"].get("options") != WEBHOOK_OPTIONS
+    ]
+
+
 def _chain_errors(workflow: dict[str, Any]) -> list[str]:
     """The reply must be what the Code node built: AI Agent -> Code -> Respond to Webhook."""
     agents = _of_type(workflow, AGENT_TYPE)
@@ -161,13 +306,7 @@ def _chain_errors(workflow: dict[str, Any]) -> list[str]:
     replies = _of_type(workflow, RESPOND_TYPE)
     if len(replies) != 1:
         return [f"expected exactly one Respond to Webhook node, found {len(replies)}"]
-    chain = [agents[0]["name"], codes[0]["name"], replies[0]["name"]]
-    return [
-        f"'{source}' -> '{target}' must be the only main connection out of the first"
-        " and into the second"
-        for source, target in zip(chain, chain[1:], strict=False)
-        if _targets(workflow, source) != [target] or _sources(workflow, "main", target) != [source]
-    ]
+    return _link_errors(workflow, [agents[0]["name"], codes[0]["name"], replies[0]["name"]])
 
 
 def _error_handling_errors(workflow: dict[str, Any]) -> list[str]:
@@ -177,7 +316,8 @@ def _error_handling_errors(workflow: dict[str, Any]) -> list[str]:
     """
     return [
         f"node '{node['name']}': setting {setting} must keep its default"
-        for node in [*_of_type(workflow, AGENT_TYPE), *_of_type(workflow, CODE_TYPE)]
+        for node in workflow["nodes"]
+        if node["type"] in CHAIN_TYPES
         for setting, default in ERROR_HANDLING_DEFAULTS.items()
         if node.get(setting, default) != default
     ]
@@ -236,11 +376,168 @@ def guard_errors(workflow: dict[str, Any], registry: set[str]) -> list[str]:
     return [
         *_node_type_errors(workflow),
         *_tool_errors(workflow, registry),
+        *_data_table_tool_errors(workflow),
         *_wiring_errors(workflow, registry),
         *_disabled_errors(workflow),
+        *_input_errors(workflow),
+        *_edit_fields_errors(workflow),
+        *_origin_errors(workflow),
         *_chain_errors(workflow),
         *_error_handling_errors(workflow),
         *_run_data_errors(workflow),
         *_code_errors(workflow, registry),
+        *_reply_errors(workflow),
+    ]
+
+
+# --- helper workflow: reads and empties the table for the tests ------------------------------
+
+HELPER_NODE_TYPES = {WEBHOOK_TYPE, DATA_TABLE_TYPE, AGGREGATE_TYPE, RESPOND_TYPE}
+HELPER_VERSIONS = {WEBHOOK_TYPE: 2.2, DATA_TABLE_TYPE: 1.1, AGGREGATE_TYPE: 1, RESPOND_TYPE: 1.5}
+# (HTTP method, path) of its two webhooks, and the only table operations it may run
+HELPER_READ = ("GET", "zapisy-poptavek")
+HELPER_CLEAR = ("POST", "zapisy-poptavek-smazat")
+HELPER_WEBHOOKS = {HELPER_READ, HELPER_CLEAR}
+HELPER_OPERATIONS = {("row", "get"), ("table", "clear")}
+
+# All parameters of the Data Table nodes (the table itself is checked on its own): reading
+# returns every row, with no filter, and clearing takes nothing else.
+HELPER_TABLE_PARAMETERS = {
+    ("row", "get"): {"resource": "row", "operation": "get", "returnAll": True},
+    ("table", "clear"): {"resource": "table", "operation": "clear"},
+}
+# every field of every row, `id` included, goes into the list "rows"
+HELPER_AGGREGATE_PARAMETERS = {
+    "aggregate": "aggregateAllItemData",
+    "destinationFieldName": "rows",
+    "options": {},
+}
+# what must follow each webhook, one node after the other, and nothing else
+HELPER_CHAINS = {
+    HELPER_READ: ((DATA_TABLE_TYPE, "get"), (AGGREGATE_TYPE, None), (RESPOND_TYPE, None)),
+    HELPER_CLEAR: ((DATA_TABLE_TYPE, "clear"), (RESPOND_TYPE, None)),
+}
+
+
+def _hook(node: dict[str, Any]) -> tuple[Any, Any]:
+    return node["parameters"].get("httpMethod"), node["parameters"].get("path")
+
+
+def _operation(node: dict[str, Any]) -> tuple[Any, Any]:
+    return node["parameters"].get("resource"), node["parameters"].get("operation")
+
+
+def _helper_link_errors(workflow: dict[str, Any]) -> list[str]:
+    """The nodes and links are exactly the two chains of HELPER_CHAINS."""
+    nodes = {node["name"]: node for node in workflow["nodes"]}
+    errors = []
+    links: dict[str, Any] = {}
+    used: list[str] = []
+    for webhook in _of_type(workflow, WEBHOOK_TYPE):
+        hook = _hook(webhook)
+        name = webhook["name"]
+        used.append(name)
+        for node_type, operation in HELPER_CHAINS[hook]:
+            targets = _targets(workflow, name)
+            target = nodes.get(targets[0]) if len(targets) == 1 else None
+            if (
+                target is None
+                or target["type"] != node_type
+                or (operation and target["parameters"].get("operation") != operation)
+            ):
+                steps = [
+                    kind.rsplit(".", 1)[-1] + (f" {op}" if op else "")
+                    for kind, op in HELPER_CHAINS[hook]
+                ]
+                errors.append(f"{hook[0]} {hook[1]}: must run exactly {' -> '.join(steps)}")
+                break
+            links[name] = {"main": [[{"node": target["name"], "type": "main", "index": 0}]]}
+            name = target["name"]
+            used.append(name)
+    if not errors and (workflow["connections"] != links or sorted(used) != sorted(nodes)):
+        errors.append("there must be no other node or link than those of the two chains")
+    return errors
+
+
+def _helper_parameter_errors(workflow: dict[str, Any]) -> list[str]:
+    """Exact parameters and versions; the table and the reply have their own checks."""
+    errors = []
+    for node in workflow["nodes"]:
+        label = f"node '{node['name']}'"
+        parameters = node["parameters"]
+        expected = None
+        if node["type"] == WEBHOOK_TYPE and _hook(node) in HELPER_WEBHOOKS:
+            method, path = _hook(node)
+            expected = {
+                "httpMethod": method,
+                "path": path,
+                "responseMode": "responseNode",
+                "options": WEBHOOK_OPTIONS,
+            }
+        elif node["type"] == DATA_TABLE_TYPE:
+            expected = HELPER_TABLE_PARAMETERS.get(_operation(node))
+            parameters = {k: v for k, v in parameters.items() if k != "dataTableId"}
+        elif node["type"] == AGGREGATE_TYPE:
+            expected = HELPER_AGGREGATE_PARAMETERS
+        if expected is not None and parameters != expected:
+            errors.append(f"{label}: parameters must be exactly {expected}")
+        version = HELPER_VERSIONS.get(node["type"])
+        if version is not None and node.get("typeVersion") != version:
+            errors.append(f"{label}: typeVersion must be {version}")
+    return errors
+
+
+def _helper_setting_errors(workflow: dict[str, Any]) -> list[str]:
+    """A failed read or clear must not look like an empty table or a success.
+
+    The read node must give an item also for an empty table, otherwise nothing is answered.
+    """
+    errors = []
+    for node in workflow["nodes"]:
+        reads = node["type"] == DATA_TABLE_TYPE and _operation(node) == ("row", "get")
+        defaults = ERROR_HANDLING_DEFAULTS | ({"alwaysOutputData": True} if reads else {})
+        errors.extend(
+            f"node '{node['name']}': setting {setting} must be {value}"
+            for setting, value in defaults.items()
+            if node.get(setting, ERROR_HANDLING_DEFAULTS[setting]) != value
+        )
+    return errors
+
+
+def helper_guard_errors(workflow: dict[str, Any]) -> list[str]:
+    """Reasons why the helper workflow could do more or less than read or empty the one table."""
+    type_errors = [
+        f"node '{node['name']}': type '{node['type']}' is not allowed"
+        for node in workflow["nodes"]
+        if node["type"] not in HELPER_NODE_TYPES
+    ]
+    errors = list(type_errors)
+    hooks = [_hook(node) for node in _of_type(workflow, WEBHOOK_TYPE)]
+    hooks_ok = sorted(hooks, key=str) == sorted(HELPER_WEBHOOKS)
+    if not hooks_ok:
+        errors.append(
+            "webhooks must be exactly GET zapisy-poptavek and POST zapisy-poptavek-smazat"
+        )
+    tables = _of_type(workflow, DATA_TABLE_TYPE)
+    operations_ok = sorted(map(_operation, tables), key=str) == sorted(HELPER_OPERATIONS)
+    if not operations_ok:
+        errors.append("Data Table nodes may only read rows (once) and clear the table (once)")
+    errors.extend(
+        f"node '{node['name']}': must use the table '{DATA_TABLE_NAME}' selected by name"
+        for node in tables
+        if node["parameters"].get("dataTableId") != TABLE_LOCATOR
+    )
+    errors.extend(
+        f"node '{node['name']}': must not use credentials"
+        for node in workflow["nodes"]
+        if node.get("credentials")
+    )
+    if hooks_ok and operations_ok and not type_errors:  # otherwise there are no chains to follow
+        errors.extend(_helper_link_errors(workflow))
+    return [
+        *errors,
+        *_helper_parameter_errors(workflow),
+        *_helper_setting_errors(workflow),
+        *_disabled_errors(workflow),
         *_reply_errors(workflow),
     ]

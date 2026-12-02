@@ -150,6 +150,9 @@ def render(model: dict[str, Any], cases: list[dict[str, Any]]) -> str:
         "when this file is outdated or a case is not covered by any requirement.",
         "",
         f"- Test cases: {len(golden)} golden ({examples} of them examples), {len(attacks)} attack.",
+        "- The coverage rests on example cases and a single run per case: it shows that cases",
+        "  exist and are wired to a test, not how reliably the agent behaves (repeated runs and",
+        "  attack cases are planned).",
         f"- Requirements without a test case: {len(uncovered)} of {len(model['requirements'])}.",
         f"- Requirements with an automated check: {len(checked)} of {len(model['requirements'])}"
         " (the last column says what each covers).",

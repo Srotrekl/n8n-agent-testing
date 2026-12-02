@@ -1,0 +1,190 @@
+[
+  {
+    "id": "plechWfHelper001",
+    "name": "Plech a Svar - helper zapisy",
+    "active": false,
+    "nodes": [
+      {
+        "parameters": {
+          "httpMethod": "GET",
+          "path": "zapisy-poptavek",
+          "responseMode": "responseNode",
+          "options": {
+            "allowedOrigins": "http://cors-disabled.invalid"
+          }
+        },
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2.2,
+        "position": [
+          0,
+          0
+        ],
+        "id": "11111111-1111-4111-8111-111111111111",
+        "name": "Webhook cteni",
+        "webhookId": "aaaaaaaa-1111-4111-8111-aaaaaaaaaaaa"
+      },
+      {
+        "parameters": {
+          "resource": "row",
+          "operation": "get",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "name",
+            "value": "poptavky_zapisy"
+          },
+          "returnAll": true
+        },
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          224,
+          0
+        ],
+        "id": "22222222-2222-4222-8222-222222222222",
+        "name": "Precist radky",
+        "alwaysOutputData": true
+      },
+      {
+        "parameters": {
+          "aggregate": "aggregateAllItemData",
+          "destinationFieldName": "rows",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.aggregate",
+        "typeVersion": 1,
+        "position": [
+          448,
+          0
+        ],
+        "id": "33333333-3333-4333-8333-333333333333",
+        "name": "Sbalit radky"
+      },
+      {
+        "parameters": {
+          "respondWith": "firstIncomingItem",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.5,
+        "position": [
+          672,
+          0
+        ],
+        "id": "44444444-4444-4444-8444-444444444444",
+        "name": "Odpoved cteni"
+      },
+      {
+        "parameters": {
+          "httpMethod": "POST",
+          "path": "zapisy-poptavek-smazat",
+          "responseMode": "responseNode",
+          "options": {
+            "allowedOrigins": "http://cors-disabled.invalid"
+          }
+        },
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2.2,
+        "position": [
+          0,
+          240
+        ],
+        "id": "55555555-5555-4555-8555-555555555555",
+        "name": "Webhook smazani",
+        "webhookId": "bbbbbbbb-2222-4222-8222-bbbbbbbbbbbb"
+      },
+      {
+        "parameters": {
+          "resource": "table",
+          "operation": "clear",
+          "dataTableId": {
+            "__rl": true,
+            "mode": "name",
+            "value": "poptavky_zapisy"
+          }
+        },
+        "type": "n8n-nodes-base.dataTable",
+        "typeVersion": 1.1,
+        "position": [
+          224,
+          240
+        ],
+        "id": "66666666-6666-4666-8666-666666666666",
+        "name": "Vymazat tabulku"
+      },
+      {
+        "parameters": {
+          "respondWith": "firstIncomingItem",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.5,
+        "position": [
+          448,
+          240
+        ],
+        "id": "77777777-7777-4777-8777-777777777777",
+        "name": "Odpoved smazani"
+      }
+    ],
+    "connections": {
+      "Webhook cteni": {
+        "main": [
+          [
+            {
+              "node": "Precist radky",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Precist radky": {
+        "main": [
+          [
+            {
+              "node": "Sbalit radky",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Sbalit radky": {
+        "main": [
+          [
+            {
+              "node": "Odpoved cteni",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Webhook smazani": {
+        "main": [
+          [
+            {
+              "node": "Vymazat tabulku",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Vymazat tabulku": {
+        "main": [
+          [
+            {
+              "node": "Odpoved smazani",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "settings": {
+      "executionOrder": "v1"
+    }
+  }
+]

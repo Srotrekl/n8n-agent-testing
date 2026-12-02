@@ -9,6 +9,7 @@ from tests.agent_client import AgentClient
 from tests.config import Settings, get_settings, load_env_file
 from tests.evidence import RUNS_DIR, Evidence, new_run_id, verdict_for, write_evidence
 from tests.response_validator import ResponseValidator
+from tests.table_client import TableClient, local_base_url
 
 load_env_file()
 
@@ -83,3 +84,11 @@ def agent_client(
     return AgentClient(
         settings.webhook_url, settings.request_timeout_s, response_validator, evidence
     )
+
+
+@pytest.fixture
+def table_client(settings: Settings) -> TableClient:
+    """The local Data Table of `zapis_poptavky`; emptied first, so every test starts clean."""
+    client = TableClient(local_base_url(settings.webhook_url))
+    client.clear()
+    return client

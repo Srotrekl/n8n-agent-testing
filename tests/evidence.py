@@ -30,6 +30,7 @@ class Evidence:
     response_raw: str | None = None
     response_parsed: Any = None
     schema_errors: list[str] | None = None  # None = there was no response to validate
+    fallback_answer: bool = False  # the answer is the Code node fallback, not a decision
     verdict: str = "error"
 
 

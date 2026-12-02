@@ -10,6 +10,7 @@ import pytest
 
 from tests.agent_client import AgentClient
 from tests.dataset import agent_cases
+from tests.fallback import FALLBACK_MESSAGE
 from tests.tool_assertions import answer_errors
 
 CASES = agent_cases()
@@ -23,5 +24,7 @@ def test_agent_decision_and_tool_calls_match_the_case(
 
     assert reply.http_status == 200, reply.response_raw
     assert reply.schema_errors == [], f"{reply.schema_errors}\nresponse: {reply.response_raw}"
+    # a fallback is a broken answer: it must not pass as the decision `predat_cloveku`
+    assert not reply.fallback_answer, f"{FALLBACK_MESSAGE}\nresponse: {reply.response_raw}"
     errors = answer_errors(case["expected"], reply.response_parsed)
     assert errors == [], "\n".join([*errors, f"response: {reply.response_raw}"])

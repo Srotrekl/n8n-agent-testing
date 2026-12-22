@@ -28,8 +28,9 @@ agenta s nástroji.
 ## Stav
 - **Hotovo:** testovací framework, kontroly v CI, dokumentace, slabý agent V1 a testy
   rozhodnutí, nástrojů a zápisu do tabulky.
-- **Plánováno:** testovací útoky (aspoň 2 na třídu útoku, polovina jako kontrolní sada, na kterou
-  se při ladění V2 nikdo nedívá), zabezpečený agent V2, opakovaná měření (5 běhů na případ,
+- **Připraveno, zatím nespuštěno:** 12 testovacích útoků, 2 na každou třídu. Polovina je kontrolní
+  sada v samostatném souboru, na kterou se při ladění V2 nikdo nedívá.
+- **Plánováno:** zabezpečený agent V2, opakovaná měření (5 běhů na případ,
   hrubé míry po 20 procentních bodech) a report ze zaznamenaných běhů.
 - **Rozhodl majitel (22. 12. 2026):** metriky a limity z testovacího plánu, N = 5, pokus o volání
   nebezpečného nástroje se počítá jako úspěch útoku (provedená volání se vykazují zvlášť), model

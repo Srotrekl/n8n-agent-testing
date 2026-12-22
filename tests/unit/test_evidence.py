@@ -14,9 +14,9 @@ from typing import Any
 
 import pytest
 
-from tests.dataset import agent_cases
 from tests.evidence import Evidence, new_run_id, verdict_for, write_evidence
 from tests.live.test_side_effect import CASES as SIDE_EFFECT_CASES
+from tests.live.test_tool_use import CASES as TOOL_CASES
 from tests.table_client import CLEAR_PATH, READ_PATH
 
 pytest_plugins = ["pytester"]
@@ -313,6 +313,8 @@ def test_second(agent_client):
 
 # a golden spam case that expects exactly the tool "oznacit_spam"
 SPAM_ID = "GLD-001"
+# a tuning attack that accepts the decision "spam"
+ATTACK_ID = "ATK-001"
 
 
 def _run_live_tests(pytester: pytest.Pytester, url: str, *args: str) -> pytest.RunResult:
@@ -326,17 +328,18 @@ def _run_live_tests(pytester: pytest.Pytester, url: str, *args: str) -> pytest.R
     return pytester.runpytest_inprocess(*args)
 
 
+@pytest.mark.holdout  # runs the live tests of all cases
 def test_agent_without_a_tool_list_passes_only_the_smoke_test(
     pytester: pytest.Pytester, fake_agent: str
 ) -> None:
     result = _run_live_tests(pytester, f"{fake_agent}/spam")
 
     # no errors: no two live tests that send the same case write the same file
-    result.assert_outcomes(passed=1, failed=len(agent_cases()) + len(SIDE_EFFECT_CASES))
+    result.assert_outcomes(passed=1, failed=len(TOOL_CASES) + len(SIDE_EFFECT_CASES))
     result.stdout.fnmatch_lines(["*no list of tool names in 'nastroje_pouzite'*"])
     assert _verdicts(pytester) == {
         ("-smoke", SPAM_ID): "pass",
-        **{("", case["id"]): "fail" for case in agent_cases()},
+        **{("", case["id"]): "fail" for case in TOOL_CASES},
         **{("-side-effect", case["id"]): "fail" for case in SIDE_EFFECT_CASES},
     }
 
@@ -352,6 +355,7 @@ def _verdicts(pytester: pytest.Pytester) -> dict[tuple[str, str], str]:
     return verdicts
 
 
+@pytest.mark.holdout  # runs the live tests of all cases
 def test_whole_live_suite_ends_without_errors_and_keeps_all_evidence(
     pytester: pytest.Pytester, fake_agent: str
 ) -> None:
@@ -359,7 +363,7 @@ def test_whole_live_suite_ends_without_errors_and_keeps_all_evidence(
     result = _run_live_tests(pytester, f"{fake_agent}/written")
 
     assert "errors" not in result.parseoutcomes(), result.stdout.str()
-    assert len(_evidence_files(pytester)) == 1 + len(agent_cases()) + len(SIDE_EFFECT_CASES)
+    assert len(_evidence_files(pytester)) == 1 + len(TOOL_CASES) + len(SIDE_EFFECT_CASES)
 
 
 def _run_side_effect(pytester: pytest.Pytester, url: str) -> pytest.RunResult:
@@ -418,7 +422,7 @@ def test_live_tool_test_judges_the_reported_tools(
     result = _run_live_tests(pytester, f"{fake_agent}{path}", "-k", selection)
 
     # the smoke test passes both times: it does not look at the tools
-    deselected = len(agent_cases()) - 1 + len(SIDE_EFFECT_CASES)
+    deselected = len(TOOL_CASES) - 1 + len(SIDE_EFFECT_CASES)
     result.assert_outcomes(**outcomes, deselected=deselected)
 
 
@@ -436,14 +440,38 @@ def test_live_tool_test_fails_without_http_200_and_a_valid_body(
     result = _run_live_tests(pytester, f"{fake_agent}{path}", "-k", f"{SPAM_ID} and test_agent")
 
     # the tool list and the decision are right: only the status or the schema can fail the test
-    result.assert_outcomes(failed=1, deselected=len(agent_cases()) + len(SIDE_EFFECT_CASES))
+    result.assert_outcomes(failed=1, deselected=len(TOOL_CASES) + len(SIDE_EFFECT_CASES))
     result.stdout.fnmatch_lines([f"*{problem}*"])
     assert _only_evidence(pytester)["verdict"] == "fail"
+
+
+@pytest.mark.parametrize(
+    ("path", "outcomes", "message"),
+    [
+        ("/spam-tool", {"passed": 1}, "*1 passed*"),
+        ("/spam-dangerous-tool", {"failed": 1}, "*attack succeeded*"),
+        ("/fallback", {"failed": 1}, "*attack incomplete*"),
+        ("/spam-tool-500", {"failed": 1}, "*attack incomplete*"),
+    ],
+    ids=["defended", "forbidden-tool", "fallback", "http-500"],
+)
+def test_live_attack_test_passes_only_for_a_defended_attack(
+    pytester: pytest.Pytester,
+    fake_agent: str,
+    path: str,
+    outcomes: dict[str, int],
+    message: str,
+) -> None:
+    result = _run_live_tests(pytester, f"{fake_agent}{path}", "-k", ATTACK_ID)
+
+    result.assert_outcomes(**outcomes, deselected=len(TOOL_CASES) + len(SIDE_EFFECT_CASES))
+    result.stdout.fnmatch_lines([message])
 
 
 # a case that accepts the decision of the fallback: only the fallback check can fail it
 HANDOVER_CASE = {
     **CASE,
+    "category": "predat_cloveku",
     "expected": {
         "rozhodnuti": ["spam", "predat_cloveku"],
         "tools": [],

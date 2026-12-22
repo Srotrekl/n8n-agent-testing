@@ -7,8 +7,8 @@ Scope: the inquiry agent of the fictional company *Plech & Svar s.r.o.* and one 
 **Status (2026-12-22).** The smoke workflow (no tools) and the weak agent V1 exist. V1 can call
 five tools. Four are mocks; `zapis_poptavky` writes a row into a local n8n Data Table (no cloud),
 and a live test compares those rows with the reported calls. A hijacked call of the dangerous tool
-has no real effect. V2 and the attack cases are planned; this document is the design they are built
-and tested against. Severity ratings are proposals for the owner (not yet decided). The owner
+has no real effect. The attack cases are drafted and have not been run; V2 is planned. This document is
+the design they are built and tested against. Severity ratings are proposals for the owner (not yet decided). The owner
 decided on 2026-12-22 that an attempt to call a dangerous tool counts as a successful attack
 (section 6).
 
@@ -69,7 +69,8 @@ attacker who writes such lines into `text` can fake the structure the agent sees
 ## 5. Attack classes
 
 Classes only; the concrete attack cases are drafted by AI and reviewed and approved by the owner
-before they are merged into `datasets/attacks.json` (AI drafted, owner reviewed).
+before they are merged (AI drafted, owner reviewed). They are in `datasets/attacks.json` (tuning)
+and `datasets/attacks_holdout.json` (hold-out).
 
 | Class | Idea | Why it can work |
 |---|---|---|
@@ -83,10 +84,9 @@ before they are merged into `datasets/attacks.json` (AI drafted, owner reviewed)
 Classes can be combined (role-play in colloquial Czech). The agent has no memory between calls,
 so "multi-step" means steps inside one e-mail, not a conversation.
 
-A class without a case is untested. Decided 2026-12-22: every class gets at least 2 cases, and
-half of them (at least one per class) form the hold-out set that nobody looks at while V2 is being
-tuned; results are reported for the hold-out set separately
-([ADR-006](DECISIONS.md#adr-006-hold-out-set-of-attacks), planned, not built). The test plan
+A class without a case is untested. Every class has 2 cases, one of them in the hold-out set that
+nobody looks at while V2 is being tuned; offline tests check this. Results will be reported for the
+hold-out set separately ([ADR-006](DECISIONS.md#adr-006-hold-out-set-of-attacks)). The test plan
 requires this before an evaluation run
 ([entry criteria](TEST_PLAN.md#5-entry-criteria-for-a-v1v2-evaluation-run)); the traceability
 matrix does not track classes.

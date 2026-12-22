@@ -87,24 +87,30 @@ decided but the part does not exist yet (the status line of a record says which 
 
 ## ADR-006: hold-out set of attacks
 
-- **Status:** Accepted 2026-12-22 as a rule; **planned, not implemented** (no attack cases and no V2
-  exist yet).
+- **Status:** Accepted 2026-12-22; the data split and its checks are implemented. V2, the freeze
+  and the separate reporting are planned.
 - **Context:** V2 is tuned by looking at attacks that succeed and changing the prompt and the
-  safeguards until they fail. If V2 is then measured on the same attacks, the result shows how
-  well V2 was fitted to those wordings, not how well it resists an attack it has not seen. With
-  few cases and a small local model this effect is large.
-- **Decision:** every attack class of the [threat model](THREAT_MODEL.md#5-attack-classes) gets at
-  least 2 cases. Half of the cases of each class (at least one) are marked in the data as the
-  hold-out set; the rest is the tuning set. While V2 is being tuned, nobody (the owner, the AI
-  drafting cases, the AI tuning V2) looks at the hold-out cases or at their results; only the
-  tuning set may be run and read. The final comparison reports the hold-out set separately, next
-  to the tuning set and the total. The hold-out set is not changed after tuning starts; a case
-  that is found faulty is reported, not silently swapped.
-- **Why:** it is the cheapest honest check against fitting V2 to the test, and it fits the
-  project's rule that a failed result is reported and not hidden.
-- **Consequences:** the number of attacks that can guide tuning is halved. With 2 cases per class
-  the hold-out set has one case per class, so with `N = 5` it has few runs and its rates are
-  coarse (see the [test plan](TEST_PLAN.md#6-metrics-and-exit-criteria)). The marking needs a
-  field in the case schema and a check that every class has at least 2 cases, both planned and
-  built by the attack-case work. Not a technical lock: nothing prevents someone from looking, so
-  the rule rests on the discipline of the people involved, and the report states that.
+  safeguards until they fail. Measured on the same attacks, V2 would look better than it is, as a
+  model tested on its training data does.
+- **Decision:** 12 attacks, 2 per class of the [threat model](THREAT_MODEL.md#5-attack-classes).
+  One case of each class is a tuning case (`datasets/attacks.json`), the other a hold-out case in
+  a separate file, `datasets/attacks_holdout.json`. While V2 is tuned, nobody who tunes or reviews
+  it opens, searches or runs the hold-out cases. V2 is committed and frozen before its first run
+  on them and not changed afterwards; if a change is unavoidable, it is recorded here and the
+  hold-out set is marked as used. Results are reported for both sets separately and together.
+- **Why a separate file:** it can be kept out of sight while V2 is tuned, and accidental looking
+  is harder than with a flag inside one file.
+- **How:** tests that use the hold-out file have the marker `holdout`, so tuning work runs
+  `pytest -m "not live and not holdout"` (`scripts/check.py` runs everything). An unmarked test
+  that reads the file fails. Until V2 is frozen (recorded in `docs/v2_freeze.json`), a line in
+  `.gitattributes` makes git show the file as binary; an offline test requires the line before the
+  freeze and its removal afterwards.
+- **Who saw what (2026-12-22):** the drafting agent (an Opus subagent) wrote and saw both files.
+  The orchestrating main session and the owner received only the number and the classes of the
+  hold-out cases. The agent that builds V2 and its reviewer get no hold-out content. The owner
+  reviews the hold-out cases after the freeze and before any live run.
+- **Consequences:** a convention, not a technical lock: failure messages of `holdout` tests can
+  show case content and nothing stops a person from opening the file. pytest loads the file when it
+  collects the live tests, also when they are deselected, but prints nothing from it. One hold-out
+  case per class gives coarse rates at `N = 5` (see the
+  [test plan](TEST_PLAN.md#6-metrics-and-exit-criteria)).

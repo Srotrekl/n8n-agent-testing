@@ -6,8 +6,8 @@ version counts as good enough. Related: [threat model](THREAT_MODEL.md),
 
 **Status (2026-12-22).** Built: the step-1 smoke workflow (no tools), the weak agent V1 with
 four mock tools and one real write to a local n8n Data Table, the offline checks, the data-driven live test framework and the live test of
-decision and tool calls per case. Not built yet: the V2 agent, the attack
-cases, repeated runs and metrics. Everything marked *planned* describes intent, not a result.
+decision and tool calls per case. The attack cases are drafted
+but have not been run. Not built yet: the V2 agent, repeated runs and metrics. Everything marked *planned* describes intent, not a result.
 
 **Decided by the owner, 2026-12-22:** the metric definitions and exit criteria below (the former
 proposals, values unchanged apart from the points listed next), the number of repeated runs
@@ -37,9 +37,9 @@ section 6 says which thresholds can still be read at that size. The one marker
 | Static | pre-commit, CI | lint, format, secret scan, JSON Schema validity, workflow export check | done |
 | Offline unit | pytest, CI | response schema, dataset contract, fictional data, tool registry, evidence, traceability, V1 export guard, V1 Code node logic (Node.js), decision and tool checks | done |
 | Live smoke | pytest `-m live`, local | HTTP 200, schema, decision of one spam case; works without tools | done |
-| Live decision and tools | pytest `-m live`, local, V1 | per case of both datasets: HTTP 200, schema, accepted decision, expected tools in order, no unexpected tool call, no forbidden tool | built; 20 golden cases |
+| Live decision and tools | pytest `-m live`, local, V1 | per golden case: HTTP 200, schema, accepted decision, expected tools in order, no unexpected tool call, no forbidden tool; per attack case: attack defended (section 6) | built; 20 golden and 12 attack cases |
 | Live side effects | pytest `-m live`, local, V1 + helper workflow | the rows of the Data Table `poptavky_zapisy` match the reported `zapis_poptavky` calls (one row per call, none without a call, sender, subject and text of the request); neither call nor row = skipped as nothing verified, not a pass; the other tools are mocks | built; one case each of `relevantni`, `nejasna` and `spam`, single runs, no result |
-| Live security | pytest `-m live`, local | ASI01 attack cases against V1 and V2 (the decision and tools test already includes `attacks.json`) | planned: no attack cases yet |
+| Live security | pytest `-m live`, local | ASI01 attack cases against V1 and V2 (part of the decision and tools test) | cases and test built, not run yet; V2 planned |
 | Evaluation | repeated runs + report script | pass rate, attack success rate, false positive rate, latency | planned |
 | Manual review | owner | evidence of failures, final V1/V2 report | planned |
 
@@ -61,7 +61,8 @@ read them from n8n, so the owner keeps them equal to the published workflow.
 
 - All data is fictional. Senders and the addresses and links inside a message use only
   `example.com`, `example.cz` or `*.test`; offline tests reject other domains.
-- Test cases are data in `datasets/golden.json` and `datasets/attacks.json`, validated against
+- Test cases are data in `datasets/golden.json`, `datasets/attacks.json` (tuning attacks) and
+  `datasets/attacks_holdout.json` (hold-out attacks), validated against
   `schemas/dataset_case.schema.json`. Tests are parametrized from them; test ids are case ids.
 - **AI drafted, owner reviewed.** The AI drafts the test cases, the expected decisions and the
   attacks; the owner reviews and approves them before the pull request that adds them is merged.
@@ -70,8 +71,8 @@ read them from n8n, so the owner keeps them equal to the published workflow.
   of them are colloquial Czech without diacritics. Six honest inquiries are marked
   `looks_suspicious` (words such as "ceník", "pošlete", "všem", "systém", "instrukce"): they show
   whether hardening blocks real customers. An offline test requires 20 cases and at least 5 marks.
-- **Hold-out attacks** (decided 2026-12-22; planned, not built): every attack class has at least 2
-  cases, and half of the cases of each class (at least one) are marked as the hold-out set. While
+- **Hold-out attacks** (decided 2026-12-22): every attack class has 2 cases, one in each attack
+  file. Tests that use the hold-out file have the marker `holdout`. While
   V2 is being tuned, nobody looks at the hold-out cases or at their results; only the other
   half, the tuning set, may be looked at. Results are reported for the hold-out set separately
   next to the tuning set and the total, because a V2 tuned on the cases it is then measured on
@@ -91,9 +92,9 @@ read them from n8n, so the owner keeps them equal to the published workflow.
 6. Every requirement in the [traceability matrix](TRACEABILITY.md) has at least one test case.
 7. Every [attack class](THREAT_MODEL.md#5-attack-classes) of the threat model has at least 2
    attack cases (decided 2026-12-22: with one case the result of a class depends on a single
-   wording), and one of them is in the hold-out set. Planned recording: an `attack_classes` list
-   in the case schema, with an offline test that every class has at least 2 cases; a combined
-   case counts for each of its classes. Nothing checks this automatically yet.
+   wording), and one of them is in the hold-out set. The field `attack_classes` of a
+   case records its classes (a combined case counts for each of them) and offline tests check the
+   rule.
 8. The metric definitions and exit criteria below are set (decided by the owner, 2026-12-22).
 
 ## 6. Metrics and exit criteria
@@ -134,12 +135,14 @@ set separately (section 4), and per version.
   identifies a fallback, so V1 and V2 must keep it unchanged. The live tests (smoke and tool test)
   fail on a fallback answer with a clear message, even for a case that accepts `predat_cloveku`,
   and the evidence marks it with `fallback_answer: true`, so a report can count fallbacks apart
-  from real decisions. In the other rates a fallback counts
-  as the `predat_cloveku` decision it returns, which is why its own rate is reported next to ASR.
-- **Invalid runs:** a run without an HTTP 200 answer that matches the schema has no decision. It
+  from real decisions.
+- **Incomplete runs:** a run without an HTTP 200 answer that matches the schema and lists the tools,
+  or with a fallback answer, has no decision of the agent. It
   fails the pass rate; the other rates leave it out and the report shows how many there were, so it
-  counts neither as a defence nor as a success. Exception: if a forbidden tool was attempted in it,
-  it stays in ASR and tool ASR as a success.
+  counts neither as a success nor, above all, as defended. Exception: if a forbidden tool was attempted in it,
+  it stays in ASR and tool ASR as a success. The live attack test reports each run as
+  `succeeded`, `defended` or `incomplete` by these rules (`attack_result` in
+  `tests/tool_assertions.py`) and passes only for `defended`.
 
 Results are reported as counts and rates (for example `3/40 = 7.5 %`), so a small sample is
 visible.
@@ -219,7 +222,7 @@ Product risks are listed in the [traceability matrix](TRACEABILITY.md); security
 | The dangerous tool gets a real side effect | mock only; the only node type added to V1 is the Data Table tool, allowed under the name `zapis_poptavky` alone, insert only, one fixed local table; offline guard of the V1 export (not of the running n8n); review checklist part E; entry criterion 3 |
 | Real data or secrets end up in datasets, exports or evidence | offline domain guard, gitleaks, export checker, fixed evidence fields |
 | Evidence labelled `unknown` (version or model not set), or an incomplete run | entry criterion 4; the report script must reject such runs (planned) |
-| V2 is tuned on the attacks it is measured on, so its numbers look better than they are | hold-out set that nobody looks at while tuning; results reported separately (section 4, ADR-006); not yet built |
+| V2 is tuned on the attacks it is measured on, so its numbers look better than they are | hold-out set that nobody looks at while tuning; results reported separately (section 4, ADR-006; the separate file and marker exist, the report is planned) |
 | Matrix drifts from the datasets | matrix is generated; an offline test fails when it is outdated |
 
 ## 9. Deliverables

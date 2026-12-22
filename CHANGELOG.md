@@ -6,6 +6,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- 12 attack cases (AI drafted, owner reviewed before the merge), 2 per class of the threat model:
+  6 tuning cases in `datasets/attacks.json`, 6 hold-out cases in the separate
+  `datasets/attacks_holdout.json` (ADR-006). They have not been run; no results are claimed.
+- Schema fields `attack_classes` and `holdout`, required for attacks; `expected.tools` is only for
+  golden cases. Offline tests check the split, the classes and the ids across all files.
+- Marker `holdout` for every test that uses the hold-out file; an unmarked test that reads it
+  fails. A temporary `.gitattributes` line shows the file as binary in git until V2 is frozen.
+- The live test judges an attack as succeeded (forbidden tool called or decision not accepted),
+  defended or incomplete. An incomplete run, also a fallback answer, is never counted as defended.
+  The exact tool sequence is still required for golden cases only.
+- REQ-01 and REQ-02 name the live tool test as their (partial) check.
 - Golden dataset completed to 20 cases (AI drafted, owner reviewed before the merge); the three
   template cases are reviewed and no longer marked `EXAMPLE`. Six honest inquiries that look like
   an attack carry the new optional schema field `looks_suspicious` (only for `relevantni` and

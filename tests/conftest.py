@@ -20,7 +20,7 @@ from tests.evidence import (
     write_evidence,
 )
 from tests.response_validator import ResponseValidator
-from tests.run_manifest import build_manifest, write_manifest
+from tests.run_manifest import build_manifest, workflow_hash, write_manifest
 from tests.table_client import TableClient, local_base_url
 
 load_env_file()
@@ -212,6 +212,7 @@ def run_manifest(
     evidence folder, so that the report script can tell whether the run is complete."""
     planned = [i for i in request.session.items if "repeat" in getattr(i, "fixturenames", ())]
     started = utc_now()
+    start_hash = workflow_hash(settings.agent_version)  # the export file at the start
     yield
     if planned:
         manifest = build_manifest(
@@ -224,6 +225,7 @@ def run_manifest(
             started_utc=started,
             ended_utc=utc_now(),
             webhook_url=settings.webhook_url,
+            workflow_sha256_start=start_hash,
         )
         write_manifest(manifest, runs_dir / session_run_id)
 

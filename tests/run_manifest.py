@@ -13,10 +13,16 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
-from tests.workflow_guard import V1_EXPORT, V2_EXPORT, workflow_fingerprint
+from tests.workflow_guard import (
+    V1_EXPORT,
+    V2_EXPORT,
+    WEBHOOK_TYPE,
+    workflow_fingerprint,
+)
 
 MANIFEST_NAME = "run_manifest.json"
-FINGERPRINT_FIELD = "workflow_sha256"
+FINGERPRINT_FIELD = "workflow_sha256"  # hash of the export file at the END of the session
+FINGERPRINT_START_FIELD = "workflow_sha256_start"  # the same hash at the START of the session
 
 # label of the workflow (`AGENT_VERSION`) -> the export file that is hashed into the manifest;
 # any other label has no known export, so its hash is None
@@ -30,6 +36,31 @@ def normalise_label(label: str) -> str:
 def webhook_path(url: str) -> str:
     """The path of the webhook URL; nothing else (no host, port, user info, query or fragment)."""
     return urlsplit(url).path
+
+
+def export_webhook_paths(export: Path) -> list[str]:
+    """Webhook paths of the nodes of an export file (empty if unreadable or none)."""
+    try:
+        nodes = json.loads(export.read_text(encoding="utf-8")).get("nodes", [])
+    except (OSError, ValueError, AttributeError):
+        return []
+    paths = [
+        node["parameters"]["path"].strip("/")
+        for node in nodes
+        if isinstance(node, dict)
+        and node.get("type") == WEBHOOK_TYPE
+        and isinstance(node.get("parameters"), dict)
+        and isinstance(node["parameters"].get("path"), str)
+    ]
+    return sorted(set(paths))
+
+
+def webhook_matches_export(manifest_path: str, export: Path) -> bool:
+    """The manifest path ends with the path of a webhook node of the export (`/webhook/<path>`)."""
+    wanted = manifest_path.strip("/")
+    return any(
+        wanted == path or wanted.endswith("/" + path) for path in export_webhook_paths(export)
+    )
 
 
 def workflow_hash(label: str, exports: dict[str, Path] | None = None) -> str | None:
@@ -50,7 +81,9 @@ def build_manifest(
     ended_utc: str,
     webhook_url: str,
     exports: dict[str, Path] | None = None,
+    workflow_sha256_start: str | None = None,
 ) -> dict[str, Any]:
+    """`workflow_sha256` is taken now (the end of the session), the start hash is passed in."""
     return {
         "run_id": run_id,
         "workflow": workflow,
@@ -62,6 +95,7 @@ def build_manifest(
         "ended_utc": ended_utc,
         "webhook_path": webhook_path(webhook_url),
         FINGERPRINT_FIELD: workflow_hash(workflow, exports),
+        FINGERPRINT_START_FIELD: workflow_sha256_start,
     }
 
 

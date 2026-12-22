@@ -19,6 +19,8 @@ from tests.evidence import evidence_file_name
 from tests.run_manifest import (
     MANIFEST_NAME,
     build_manifest,
+    export_webhook_paths,
+    webhook_matches_export,
     webhook_path,
     workflow_hash,
     write_manifest,
@@ -250,6 +252,7 @@ def test_manifest_records_what_was_planned_and_nothing_from_the_environment(
         "ended_utc",
         "webhook_path",
         "workflow_sha256",
+        "workflow_sha256_start",
     }
     assert manifest["run_id"] == _main_folder(pytester).name
     assert (manifest["workflow"], manifest["model"], manifest["runs"]) == ("v1", "model-test", 3)
@@ -257,6 +260,7 @@ def test_manifest_records_what_was_planned_and_nothing_from_the_environment(
     assert manifest["case_ids"] == ["GLD-901", "ATK-901"]
     assert manifest["webhook_path"] == "/webhook/poptavka-fake"
     assert manifest["workflow_sha256"] == workflow_fingerprint(V1_EXPORT)
+    assert manifest["workflow_sha256_start"] == manifest["workflow_sha256"]
     started = datetime.fromisoformat(manifest["started_utc"])
     assert started <= datetime.fromisoformat(manifest["ended_utc"])
     assert manifest["ended_utc"].endswith("Z")
@@ -304,6 +308,7 @@ def test_manifest_of_a_label_without_an_export_has_no_hash(
     _run(pytester, fake_agent, INNER_TESTS, label=label)
 
     assert _manifest(pytester)["workflow_sha256"] is None
+    assert _manifest(pytester)["workflow_sha256_start"] is None
 
 
 def test_manifest_of_v2_holds_the_hash_of_the_v2_export(
@@ -312,6 +317,7 @@ def test_manifest_of_v2_holds_the_hash_of_the_v2_export(
     _run(pytester, fake_agent, INNER_TESTS, label="v2")
 
     assert _manifest(pytester)["workflow_sha256"] == workflow_fingerprint(V2_EXPORT)
+    assert _manifest(pytester)["workflow_sha256_start"] == workflow_fingerprint(V2_EXPORT)
 
 
 # --- the pieces ----------------------------------------------------------------------------
@@ -343,6 +349,31 @@ def test_hash_uses_the_same_normalisation_as_the_fingerprint(tmp_path: Path) -> 
     windows.write_bytes(b'{"a": 1}\r\n')
 
     assert workflow_hash("x", {"x": unix}) == workflow_hash("x", {"x": windows})
+
+
+def test_webhook_path_of_an_export_is_read_and_compared(tmp_path: Path) -> None:
+    export = tmp_path / "e.json"
+    node = {"type": "n8n-nodes-base.webhook", "parameters": {"path": "poptavka-v9"}}
+    export.write_text(json.dumps({"nodes": [node]}), encoding="utf-8")
+
+    assert export_webhook_paths(export) == ["poptavka-v9"]
+    assert webhook_matches_export("/webhook/poptavka-v9", export)
+    assert webhook_matches_export("/webhook-test/poptavka-v9", export)
+    assert not webhook_matches_export("/webhook/poptavka-v1", export)
+    assert not webhook_matches_export("/webhook/xpoptavka-v9", export)
+    assert not webhook_matches_export("/webhook/poptavka", export)
+
+
+@pytest.mark.parametrize("content", ["not json", "[]", '{"nodes": [1, {"type": "x"}]}'])
+def test_export_without_a_readable_webhook_path_matches_nothing(
+    tmp_path: Path, content: str
+) -> None:
+    export = tmp_path / "e.json"
+    export.write_text(content, encoding="utf-8")
+
+    assert export_webhook_paths(export) == []
+    assert not webhook_matches_export("/webhook/poptavka-v1", export)
+    assert export_webhook_paths(tmp_path / "missing.json") == []
 
 
 def test_missing_export_gives_no_hash(tmp_path: Path) -> None:

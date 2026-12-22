@@ -399,7 +399,8 @@ evidence file `<case_id>.r<n>.json` with a field `repeat` (with one run the name
 `<case_id>.json`); the smoke and side-effect tests are never repeated. At the end of the session
 the main evidence folder gets `run_manifest.json`: run id, workflow label (`AGENT_VERSION`),
 model label, runs, number of planned evidence files, selected case ids, start and end time (UTC),
-the webhook path (no host) and the SHA-256 of the workflow export of the label (`v1` or `v2`).
+the webhook path (no host) and the SHA-256 of the workflow export of the label (`v1` or `v2`) at
+the start and at the end of the session.
 Run V1 and V2 one after the other with the same cases, model and `--runs`, for example
 (PowerShell; set `N8N_WEBHOOK_URL`, `AGENT_VERSION` and `OLLAMA_MODEL` for each version first):
 
@@ -414,11 +415,20 @@ ASR with the executed calls apart from the attempts (V1 has no `nastroje_provede
 executed = attempted), decision hijack, fallback rate, false positives, incomplete runs per
 version and class (never counted as defended), latency p50 and p95, each exit criterion of the
 test plan as `met`, `not met` or `not decidable at N = 5`, and a banner when the hold-out results
-were used for tuning. The script **refuses** (exit code 1, nothing written) a folder without a
-manifest, with a missing or `unknown` version or model, with more or fewer evidence files than
-planned, with an unreadable file or one without a verdict, with an unknown case id, with files
-of another version, and folders of different models, of one version on different workflow
-exports, or of versions that were not run on the same cases with the same `--runs`.
+were used for tuning. Every criterion line shows the omitted incomplete runs and the worst case;
+a criterion whose worst case is over its limit is `not decidable`. The decision-hijack rate is
+printed with two denominators (the plan's, and only the cases where a hijack is possible); the
+owner decides which one the limit uses. The script **refuses** (exit code 1, nothing written) a
+folder without a manifest, with a missing, `unknown` or other than `v1`/`v2` version, a missing
+model, with more or fewer evidence files than planned, with an unreadable file or one without a
+verdict, with an unknown case id, with files of another version, a webhook path that is not the
+one of the export of the version, an export hash that changed during the session, a V2 answer
+without `nastroje_provedene` or a V1 answer with it, and folders of different models, of one
+version on different workflow exports, a version that does not cover the whole dataset (golden and
+all attack cases; a `-k` selection is refused), unequal numbers of runs per case, or versions with
+a different `--runs`. Set `N8N_WEBHOOK_URL` to the path of the version (`.../webhook/poptavka-v1`
+or `poptavka-v2`). The hash is that of the export file in the repository, not of the published
+workflow.
 **No results exist yet**, so `docs/RESULTS.md` is not in the repository.
 
 The side-effect test (`tests/live/test_side_effect.py`) sends one case each of `relevantni`,

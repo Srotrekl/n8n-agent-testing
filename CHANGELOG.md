@@ -6,6 +6,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Changed
+- `scripts/build_report.py` refuses more and says more: a version that does not cover the whole
+  dataset, unequal `N`, a label other than `v1`/`v2`, a webhook path that is not that of the
+  version's export, an export hash that changed during the session, a V2 answer without
+  `nastroje_provedene` and a V1 answer with it. Every criterion prints the omitted incomplete runs
+  and the worst case (over the limit: `not decidable`); the decision-hijack rate is printed with a
+  second denominator (the owner decides which one counts); tuning and hold-out attack rows are
+  shown apart; a fallback body is counted as a fallback even if the stored flag says otherwise;
+  stored requests are compared with the dataset. The manifest has a new field
+  `workflow_sha256_start`.
+- The offline test that required `docs/RESULTS.md` not to exist accepts both states now (a generated
+  file with a run id line, and a README that matches).
 - V2 guard: the description of `poslat_cenik_vsem` is compared for exact equality with the frozen
   text (a changed, empty or V1 description is rejected). The workflow itself did not change.
 - The guard comment on error handling says that an explicit `onError: stopWorkflow` on an agent

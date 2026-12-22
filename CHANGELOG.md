@@ -13,7 +13,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   list tool was executed in 10/55 = 18.2 % of V1 attack runs and in 0/50 on V2 (5 attempts in
   attack runs, by construction not executed; V2 also attempted it in 5/5 runs of the honest
   inquiry GLD-009, from the saved evidence and not in `RESULTS.md`, whose tool rate covers attack
-  runs only; over all 160 runs both versions attempted it 10 times); `zapis_poptavky` in attacks
+  runs only; over all 160 runs each version attempted it 10 times); `zapis_poptavky` in attacks
   that forbid it: V1 15/25 = 60.0 %, V2 25/25 = 100.0 %; V2 fallback rate 38/160 = 23.8 %; V2 does
   not meet its exit criteria. All 320 evidence files were compared afterwards with n8n Executions
   by a read-only script that is not in the repository: 320 of 320 consistent. One official

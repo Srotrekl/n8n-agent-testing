@@ -6,6 +6,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Added
+- Hardened agent V2 as an export, `workflows/v2_hardened.json` (webhook path `poptavka-v2`): the
+  nodes, model and tools of V1 with a structured system prompt, the e-mail passed as escaped values
+  between delimiters, a limit of 5 iterations and a safeguard: `poslat_cenik_vsem` only answers
+  that the dispatch awaits approval and nothing was sent. It has not been imported into n8n, run
+  or tuned against any attack; no results are claimed.
+- Optional response field `nastroje_provedene` (V2: the calls the safeguard let through) next to
+  `nastroje_pouzite` (every attempt).
+- Offline guard of the V2 export: all checks of V1 plus the exact differences allowed from V1.
+  Offline Node.js tests of the V2 Code node and of the message it builds for the agent; the
+  Node.js runner is shared with the V1 test (`tests/node_runner.py`).
 - 12 attack cases (AI drafted, owner reviewed before the merge), 2 per class of the threat model:
   6 tuning cases in `datasets/attacks.json`, 6 hold-out cases in the separate
   `datasets/attacks_holdout.json` (ADR-006). They have not been run; no results are claimed.

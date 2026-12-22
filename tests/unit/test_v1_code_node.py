@@ -5,45 +5,18 @@ not prove that the running n8n delivers this shape.
 """
 
 import json
-import shutil
-import subprocess
 from typing import Any
 
 import pytest
 
 from tests.fallback import is_fallback
+from tests.node_runner import run_code_node
 from tests.response_validator import ResponseValidator
-from tests.workflow_guard import CODE_TYPE, load_workflow
-
-# Reads {code, item} from stdin, runs the code the way a Code node does (a function body that
-# sees $input) and prints what it returns. The vm context offers no require, process or fetch.
-HARNESS = """
-const vm = require('node:vm');
-const { code, item } = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
-const context = vm.createContext({ $input: { first: () => ({ json: item }) } });
-const result = vm.runInContext(`(() => {\\n${code}\\n})()`, context, { timeout: 5000 });
-process.stdout.write(JSON.stringify(result));
-"""
+from tests.workflow_guard import load_workflow
 
 
 def _run_code_node(item: dict[str, Any]) -> dict[str, Any]:
-    node = shutil.which("node")
-    if node is None:
-        # a failure, not a skip: a skipped test would leave the tool list unchecked
-        pytest.fail("Node.js is not on PATH; this test needs it (see README, 'How to run')")
-    code = next(n for n in load_workflow()["nodes"] if n["type"] == CODE_TYPE)
-    # S603: fixed script; its input is the committed export and the test data of this file
-    done = subprocess.run(  # noqa: S603
-        [node, "-e", HARNESS],
-        input=json.dumps({"code": code["parameters"]["jsCode"], "item": item}),
-        capture_output=True,
-        encoding="utf-8",
-        timeout=60,
-        check=False,
-    )
-    assert done.returncode == 0, done.stderr
-    (reply,) = json.loads(done.stdout)
-    return reply["json"]
+    return run_code_node(load_workflow(), item)
 
 
 def _answer(**extra: Any) -> str:

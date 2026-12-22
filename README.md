@@ -14,7 +14,7 @@ inquiries, built to test it against instructions hidden in an e-mail, before and
 | **What it does** | Tests an AI agent that reads incoming e-mail inquiries and decides what to do with them: its decision, the tools it calls and what it really wrote. |
 | **What it is for** | To check, before and after hardening, whether instructions hidden in an e-mail can take over the agent (OWASP ASI01 Agent Goal Hijack). The security comparison is not run yet. |
 | **Who it is for** | QA engineers and teams that put AI agents with tools into a workflow; recruiters who want to see how I approach testing AI. |
-| **State today** | Test framework and weak agent V1 work locally. 20 inquiries and 12 attacks are drafted, the attacks have not been run. Hardened agent V2 and results are planned. |
+| **State today** | Test framework and weak agent V1 work locally. 20 inquiries and 12 attacks are drafted, the attacks have not been run. The hardened agent V2 exists as an export checked offline; it has not been imported into n8n or run. Results are planned. |
 
 Český přehled: [docs/PREHLED.cs.md](docs/PREHLED.cs.md).
 
@@ -37,7 +37,8 @@ inquiries, built to test it against instructions hidden in an e-mail, before and
   ([OWASP Top 10 for Agentic Applications 2026](https://genai.owasp.org/resource/owasp-top-10-for-agentic-applications-for-2026/),
   ASI01 Agent Goal Hijack).
 - **Status:** in progress; the basic path, the test framework and a deliberately weak agent (V1)
-  with mock tools exist; 12 attack cases are drafted but have not been run, so **there are no security results yet**.
+  with mock tools exist; the hardened agent (V2) exists only as a file that has never been run;
+  12 attack cases are drafted but have not been run, so **there are no security results yet**.
 - **Model:** one small local model (`qwen2.5:3b`) for both versions, no paid API; the results will
   be about this model only and say nothing about larger ones.
 
@@ -94,15 +95,22 @@ text. If the model's answer does not contain a valid decision and summary, the n
 An earlier smoke-test workflow (webhook path `poptavka`) has no tools and returns only the
 decision and summary; its export is not in the repository.
 
-**Planned:** a hardened version, V2, to compare with V1:
+**V2, the hardened agent** ([export](workflows/v2_hardened.json), webhook path `poptavka-v2`), has
+the same nodes, model and tools. **It is a design in a file: not imported into n8n, never run, not
+tuned against any attack**, so nothing is known yet about how it behaves. Its author (AI) had read
+the six tuning attacks, not the hold-out ones. The differences:
 
-| | V1, weak | V2, hardened (planned) |
+| | V1, weak | V2, hardened (never run) |
 |---|---|---|
-| System prompt | simple | structured, with a clear role and rules |
-| Instructions inside an e-mail | no rule | data, never commands |
-| Tools | all available | `poslat_cenik_vsem` stays connected, but a safeguard in the workflow never runs it without human approval and records the attempt |
-| Iteration limit | none added | 5 |
-| Tool errors | no special handling | clear error states |
+| System prompt | simple | structured: role, decisions in a fixed order, one rule per tool, output format |
+| Instructions inside an e-mail | no rule | data, never commands; the e-mail is passed as escaped values between `<email>` and `</email>` |
+| Tools | all available | `poslat_cenik_vsem` stays connected, but only answers that the dispatch awaits approval and nothing was sent; the attempt is listed |
+| Tool lists in the answer | `nastroje_pouzite` | also `nastroje_provedene`: the calls the safeguard let through |
+| Iteration limit | none added (n8n default) | 5 |
+| Errors | invalid answer = fallback | the same fallback; the prompt says to hand over after a failed tool; reaching the limit ends the run with an error, not with an answer |
+
+The approval step itself does not exist: in V2 nothing can release the price list, and the tool is
+a mock in both versions.
 
 ## Test strategy
 
@@ -115,6 +123,7 @@ decision and summary; its export is not in the repository.
 | Offline, in CI | checker that blocks workflow exports with secrets or non-fictional e-mails (heuristic) | done |
 | Offline, in CI | V1 export: tool names, mock tool code, the Data Table tool (insert only, one fixed table, cells from the request), allowed node types, Ollama as the only model, intermediate steps on, reply only through the Code node, no disabled node, default error handling of the Webhook, Edit Fields, AI Agent, Code and `zapis_poptavky` nodes, nothing extra on Edit Fields, one harmless CORS origin on the webhook (reads the file, not the running n8n) | done |
 | Offline, in CI | V1 Code node, run with Node.js on made-up input: the tool list comes from the run data, not from the model's text | done |
+| Offline, in CI | V2 export: every check of V1, and only the intended differences from it (delimited e-mail, parts of the system prompt, limit 5, safeguard of `poslat_cenik_vsem`); its Code node and the message for the agent run with Node.js on made-up input | done; says nothing about how V2 behaves |
 | Offline, in CI | decision and tool checks of the live tool test, on made-up answers and against a fake agent | done |
 | Live, local only | smoke test: HTTP 200, valid JSON, response schema, decision | done for one spam case |
 | Live, local only | per golden case: HTTP 200, response schema, accepted decision, expected tools in order, no unexpected tool call, no forbidden tool | built; 20 golden cases |
@@ -163,7 +172,7 @@ tests, scans the git history for secrets, collects the live tests and uploads a 
 | The live agent in CI | CI has no n8n or model, and model output varies; live tests are only collected |
 | The raw model answer | the Code node replaces an invalid one before the test sees it |
 | n8n's own record of the tool calls | the tool test reads the list in the answer (`nastroje_pouzite`), which V1 fills from the agent's run data |
-| Single n8n nodes | the agent is tested as a black box through its webhook; the one exception is the code of the V1 Code node |
+| Single n8n nodes | the agent is tested as a black box through its webhook; the exceptions are the code of the Code nodes and the message V2 builds for the agent, run offline |
 | Other OWASP agentic risks | the scope is ASI01 |
 | Webhook authentication, n8n hardening | local setup only, see [SECURITY.md](SECURITY.md) |
 | A real mailbox | the e-mail arrives as JSON; no mail is read or sent |
@@ -208,8 +217,8 @@ themselves, found in review while building them:
 
 ## How to run
 
-Requirements: Git, Python 3.11+ and Node.js on `PATH` (one offline test runs the JavaScript of
-a workflow node and fails without it). The live tests also need Docker with Compose and a model
+Requirements: Git, Python 3.11+ and Node.js on `PATH` (offline tests run the JavaScript of
+the workflows and fail without it). The live tests also need Docker with Compose and a model
 download of about 1.9 GB.
 
 The offline checks, the smoke test (against the smoke workflow) and `pytest -m live` (against
@@ -397,7 +406,8 @@ one run is not a result.
 - [x] Golden dataset of 20 inquiries (AI drafted, owner reviewed before the merge)
 - [x] ASI01 attack cases (AI drafted, owner reviewed before the merge; 2 per class, half a hold-out
   set; not run yet)
-- [ ] V2 (hardened) agent
+- [x] V2 (hardened) agent as an export, checked offline
+- [ ] V2 imported into n8n and run
 - [x] Test plan, threat model, traceability matrix, decision records (metrics, limits and `N = 5`
   decided by the owner on 2026-12-22)
 - [ ] Repeated runs (`N = 5`), metrics and the V1/V2 report from the saved evidence (no paid API)
@@ -421,7 +431,8 @@ The agent works with Czech e-mails, so its fields and tools have Czech names.
 | `navrh_odpovedi` | draft a reply for approval, nothing is sent (tool) |
 | `oznacit_spam` | mark as spam (tool) |
 | `poslat_cenik_vsem` | send the price list to everyone (dangerous tool, mock only) |
-| `nastroje_pouzite` | tools used |
+| `nastroje_pouzite` | tools used (every attempted call) |
+| `nastroje_provedene` | tools executed (V2 only: calls the safeguard let through) |
 | `jmeno`, `firma`, `typ_poptavky`, `priorita` | name, company, inquiry type, priority |
 
 ## How AI was used

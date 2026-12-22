@@ -57,13 +57,14 @@ Full brief: `.claude/PROJECT_BRIEF.md`.
 - Test data lives in `datasets/*.json` (validated by `schemas/dataset_case.schema.json`);
   tests are parametrized from it, no hardcoded payloads. Cases and attacks are AI drafted,
   owner reviewed: the owner approves them before the pull request is merged. Attack cases have a
-  hold-out half that nobody looks at while V2 is tuned (planned, ADR-006).
+  hold-out half in `datasets/attacks_holdout.json` (marker `holdout`) that nobody looks at while V2 is
+  tuned; V2 is frozen in `docs/v2_freeze.json` (ADR-006).
 - Live tests call the agent only through the `agent_client` fixture (one call per test); it
   writes JSON evidence to `reports/runs/<run_id>/<case_id>.json`, also on failure. The tests never write
   URL, headers or environment values into evidence by themselves (only `AGENT_VERSION` and `OLLAMA_MODEL`); the agent answer is stored
   unchanged and may repeat the webhook path, so a webhook path must not be used as a secret.
 - LLM output is non-deterministic: assert structure strictly, judge behaviour by pass rate
-  over N runs (see `docs/TEST_PLAN.md` once it exists).
+  over N runs (N = 5, see `docs/TEST_PLAN.md`).
 - Test names describe behaviour: `test_<behaviour>_<expected_result>`; pytest ids = case ids.
 
 ## Commands
@@ -71,3 +72,6 @@ Full brief: `.claude/PROJECT_BRIEF.md`.
 - `docker compose up -d` / `docker compose down`
 - `pytest -m live` (needs running agent)
 - `python scripts/validate_schemas.py`
+- `python scripts/build_traceability.py` (risk-to-test matrix; `--check` in the gate)
+- `pytest -m live --runs 5` then `python scripts/build_report.py <run folders>` (needs the running agents;
+  never in CI)

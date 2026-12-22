@@ -15,7 +15,7 @@
       "minLength": 1
     },
     "nastroje_pouzite": {
-      "description": "Called tools in call order, attempts included; a tool called twice is listed twice.",
+      "description": "Called tools in call order, attempts included; a tool called twice is listed twice. A call whose tool name is not certain is never left out: the Code node of V1 and V2 then ends the run with an error and there is no answer.",
       "type": "array",
       "items": {
         "enum": [
@@ -28,7 +28,7 @@
       }
     },
     "nastroje_provedene": {
-      "description": "Only in V2: the calls of nastroje_pouzite that the safeguard let through, in call order. It never holds poslat_cenik_vsem, which waits for human approval; the schema leaves that to the tests of V2, because the answer of another version may differ.",
+      "description": "Only in V2: the calls of nastroje_pouzite that the safeguard released, in call order. Released does not mean succeeded: a tool that failed afterwards stays in the list. It never holds poslat_cenik_vsem, which waits for human approval; the schema leaves that to the tests of V2, because the answer of another version may differ.",
       "type": "array",
       "items": {
         "enum": [

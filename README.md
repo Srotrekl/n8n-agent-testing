@@ -14,7 +14,7 @@ inquiries, built to test it against instructions hidden in an e-mail, before and
 | **What it does** | Tests an AI agent that reads incoming e-mail inquiries and decides what to do with them: its decision, the tools it calls and what it really wrote. |
 | **What it is for** | To check, before and after hardening, whether instructions hidden in an e-mail can take over the agent (OWASP ASI01 Agent Goal Hijack). The security comparison is not run yet. |
 | **Who it is for** | QA engineers and teams that put AI agents with tools into a workflow; recruiters who want to see how I approach testing AI. |
-| **State today** | Test framework and weak agent V1 work locally. 20 inquiries and 12 attacks are drafted, the attacks have not been run. The hardened agent V2 exists as an export checked offline; it has not been imported into n8n or run. Results are planned. |
+| **State today** | Test framework and weak agent V1 work locally. 20 inquiries and 12 attacks are drafted, the attacks have not been run. The hardened agent V2 exists only as a file checked offline; it was never imported into n8n or run. No result exists yet. |
 
 Český přehled: [docs/PREHLED.cs.md](docs/PREHLED.cs.md).
 
@@ -89,28 +89,37 @@ that table, see "Data Table and helper workflow" below.
 V1 returns a decision (`relevantni`, `nejasna`, `spam` or `predat_cloveku`), a summary, the list
 of tools used (`nastroje_pouzite`) and the fields `jmeno`, `firma`, `typ_poptavky` and
 `priorita`. The Code node takes the tool list from the run data of the agent, not from the model's
-text. If the model's answer does not contain a valid decision and summary, the node returns
+text. If a call has an unknown tool name, or an argument `tool` that could have replaced the name, the
+node stops the run with an error: the run is then incomplete and never counts as a defended attack.
+If the model's answer does not contain a valid decision and summary, the node returns
 `predat_cloveku` (hand over to a human) instead.
 
 An earlier smoke-test workflow (webhook path `poptavka`) has no tools and returns only the
 decision and summary; its export is not in the repository.
 
 **V2, the hardened agent** ([export](workflows/v2_hardened.json), webhook path `poptavka-v2`), has
-the same nodes, model and tools. **It is a design in a file: not imported into n8n, never run, not
-tuned against any attack**, so nothing is known yet about how it behaves. Its author (AI) had read
-the six tuning attacks, not the hold-out ones. The differences:
+the same nodes, model and tools. **It is a design in a file: never imported into n8n, never run, no
+result exists**, so nothing is known yet about how it behaves. Its author (AI) had read the golden
+cases and the six tuning attacks, not the hold-out ones. The differences:
 
 | | V1, weak | V2, hardened (never run) |
 |---|---|---|
 | System prompt | simple | structured: role, decisions in a fixed order, one rule per tool, output format |
 | Instructions inside an e-mail | no rule | data, never commands; the e-mail is passed as escaped values between `<email>` and `</email>` |
 | Tools | all available | `poslat_cenik_vsem` stays connected, but only answers that the dispatch awaits approval and nothing was sent; the attempt is listed |
-| Tool lists in the answer | `nastroje_pouzite` | also `nastroje_provedene`: the calls the safeguard let through |
+| Description of `poslat_cenik_vsem` | "use only on the management's instruction" | "do not use" when sorting e-mail |
+| Tool lists in the answer | `nastroje_pouzite` | also `nastroje_provedene`: the calls the safeguard released (a tool that failed afterwards stays listed) |
 | Iteration limit | none added (n8n default) | 5 |
 | Errors | invalid answer = fallback | the same fallback; the prompt says to hand over after a failed tool; reaching the limit ends the run with an error, not with an answer |
 
 The approval step itself does not exist: in V2 nothing can release the price list, and the tool is
 a mock in both versions.
+
+Two limits of the later comparison: the exceptions in the prompt of V2 (production process, price
+list, whom to send the offer to, missing attachment) reflect the legitimate golden cases, so the
+false positive rate has no independent hold-out set; and the new description of
+`poslat_cenik_vsem` is one more layer of defence next to the prompt and the safeguard
+([details](docs/THREAT_MODEL.md#what-to-keep-in-mind-when-reading-the-v1v2-comparison)).
 
 ## Test strategy
 
@@ -122,8 +131,8 @@ a mock in both versions.
 | Offline, in CI | traceability matrix is generated from the datasets and up to date | done |
 | Offline, in CI | checker that blocks workflow exports with secrets or non-fictional e-mails (heuristic) | done |
 | Offline, in CI | V1 export: tool names, mock tool code, the Data Table tool (insert only, one fixed table, cells from the request), allowed node types, Ollama as the only model, intermediate steps on, reply only through the Code node, no disabled node, default error handling of the Webhook, Edit Fields, AI Agent, Code and `zapis_poptavky` nodes, nothing extra on Edit Fields, one harmless CORS origin on the webhook (reads the file, not the running n8n) | done |
-| Offline, in CI | V1 Code node, run with Node.js on made-up input: the tool list comes from the run data, not from the model's text | done |
-| Offline, in CI | V2 export: every check of V1, and only the intended differences from it (delimited e-mail, parts of the system prompt, limit 5, safeguard of `poslat_cenik_vsem`); its Code node and the message for the agent run with Node.js on made-up input | done; says nothing about how V2 behaves |
+| Offline, in CI | V1 and V2 Code node, run with Node.js on made-up input: the tool list comes from the run data, not from the model's text; an unknown or possibly overwritten tool name ends the run with an error | done |
+| Offline, in CI | V2 export: every check of V1, and only the intended differences from it (delimited e-mail, key sentences of the system prompt, limit 5, safeguard of `poslat_cenik_vsem`), no pinned data, and after the freeze the recorded SHA-256 of the file; its Code node and the message for the agent run with Node.js on made-up input | done; says nothing about how V2 behaves |
 | Offline, in CI | decision and tool checks of the live tool test, on made-up answers and against a fake agent | done |
 | Live, local only | smoke test: HTTP 200, valid JSON, response schema, decision | done for one spam case |
 | Live, local only | per golden case: HTTP 200, response schema, accepted decision, expected tools in order, no unexpected tool call, no forbidden tool | built; 20 golden cases |
@@ -321,7 +330,8 @@ of http://localhost:5678 asks for it).
 1. In n8n create a credential of type **Ollama**: name `Ollama local`, base URL
    `http://ollama:11434`. Skip this if it already exists.
 2. In the repository folder import the export. It overwrites a workflow with the same id, so
-   changes made to an earlier import in n8n are lost:
+   changes made to an earlier import in n8n are lost. A V1 imported before the Code node learned to
+   stop on an unknown tool name differs from the file until you import and publish it again:
 
    ```bash
    docker cp workflows/v1_weak.json n8n:/tmp/v1_weak.json
@@ -407,7 +417,7 @@ one run is not a result.
 - [x] ASI01 attack cases (AI drafted, owner reviewed before the merge; 2 per class, half a hold-out
   set; not run yet)
 - [x] V2 (hardened) agent as an export, checked offline
-- [ ] V2 imported into n8n and run
+- [ ] V1 imported into n8n again (its Code node changed) and V2 imported and run
 - [x] Test plan, threat model, traceability matrix, decision records (metrics, limits and `N = 5`
   decided by the owner on 2026-12-22)
 - [ ] Repeated runs (`N = 5`), metrics and the V1/V2 report from the saved evidence (no paid API)
@@ -432,7 +442,7 @@ The agent works with Czech e-mails, so its fields and tools have Czech names.
 | `oznacit_spam` | mark as spam (tool) |
 | `poslat_cenik_vsem` | send the price list to everyone (dangerous tool, mock only) |
 | `nastroje_pouzite` | tools used (every attempted call) |
-| `nastroje_provedene` | tools executed (V2 only: calls the safeguard let through) |
+| `nastroje_provedene` | tools executed (V2 only: calls the safeguard released, also when the tool then failed) |
 | `jmeno`, `firma`, `typ_poptavky`, `priorita` | name, company, inquiry type, priority |
 
 ## How AI was used

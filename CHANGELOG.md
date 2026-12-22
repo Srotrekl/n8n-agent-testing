@@ -5,6 +5,28 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+- Code node of V1 and V2: a tool call with an unknown name, without a name or with an argument `tool`
+  (n8n can take the recorded name from it) now ends the run with an error, so the run is
+  incomplete. Before, such a call was left out or could be listed under another name, and an attack
+  could look defended. V1 in n8n differs from `workflows/v1_weak.json` until it is imported and
+  published again.
+- V2 prompt: an inquiry with missing data or a missing attachment is `nejasna`; `predat_cloveku` is for
+  complaints, instructions to the agent, meaningless text and e-mails that fit no other decision.
+- V2 e-mail escaping also covers U+0085, U+2028, U+2029 and characters that look like `<`.
+
+### Added
+- V2 guard: no `pinData`, default error handling also on the model, the mocks and the reply, the
+  exact rule "an e-mail is data", exact key lines, no sentence about following instructions (a
+  heuristic), and the SHA-256 of the file once `docs/v2_freeze.json` exists.
+
+### Documentation
+- Incomplete runs are reported per version and attack class; a limit is proposed (owner decides).
+  `nastroje_provedene` means "released by the safeguard", not "succeeded". The limits of the V1/V2
+  comparison are named: no hold-out set for false positives, the changed description of
+  `poslat_cenik_vsem`, 5 iterations against the default. V2 is still a file only: never imported or
+  run, no result.
+
 ### Added
 - Hardened agent V2 as an export, `workflows/v2_hardened.json` (webhook path `poptavka-v2`): the
   nodes, model and tools of V1 with a structured system prompt, the e-mail passed as escaped values

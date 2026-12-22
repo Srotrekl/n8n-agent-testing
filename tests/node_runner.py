@@ -34,13 +34,13 @@ process.stdout.write(JSON.stringify(result));
 """
 
 
-def _run(script: str, data: dict[str, Any]) -> Any:
+def _execute(script: str, data: dict[str, Any]) -> subprocess.CompletedProcess[str]:
     node = shutil.which("node")
     if node is None:
         # a failure, not a skip: a skipped test would leave the tool list unchecked
         pytest.fail("Node.js is not on PATH; this test needs it (see README, 'How to run')")
     # S603: fixed script; its input is the committed export and the data of the calling test
-    done = subprocess.run(  # noqa: S603
+    return subprocess.run(  # noqa: S603
         [node, "-e", script],
         input=json.dumps(data),
         capture_output=True,
@@ -48,15 +48,31 @@ def _run(script: str, data: dict[str, Any]) -> Any:
         timeout=60,
         check=False,
     )
+
+
+def _run(script: str, data: dict[str, Any]) -> Any:
+    done = _execute(script, data)
     assert done.returncode == 0, done.stderr
     return json.loads(done.stdout)
 
 
+def _code_input(workflow: dict[str, Any], item: dict[str, Any]) -> dict[str, Any]:
+    code = next(node for node in workflow["nodes"] if node["type"] == CODE_TYPE)
+    return {"code": code["parameters"]["jsCode"], "item": item}
+
+
 def run_code_node(workflow: dict[str, Any], item: dict[str, Any]) -> dict[str, Any]:
     """The answer of the workflow's Code node for one item of the agent."""
-    code = next(node for node in workflow["nodes"] if node["type"] == CODE_TYPE)
-    (reply,) = _run(CODE_NODE, {"code": code["parameters"]["jsCode"], "item": item})
+    (reply,) = _run(CODE_NODE, _code_input(workflow, item))
     return reply["json"]
+
+
+def code_node_error(workflow: dict[str, Any], item: dict[str, Any]) -> str:
+    """What Node.js prints when the Code node throws; fails if it gives an answer instead."""
+    done = _execute(CODE_NODE, _code_input(workflow, item))
+    assert done.returncode != 0, f"the Code node answered: {done.stdout}"
+    assert done.stdout == ""
+    return done.stderr
 
 
 def render_message(workflow: dict[str, Any], body: dict[str, Any]) -> str:

@@ -87,8 +87,9 @@ decided but the part does not exist yet (the status line of a record says which 
 
 ## ADR-006: hold-out set of attacks
 
-- **Status:** Accepted 2026-12-22; the data split and its checks are implemented. V2, the freeze
-  and the separate reporting are planned.
+- **Status:** Accepted 2026-12-22; the data split and its checks are implemented. V2 exists only as a
+  file, was never imported into n8n or run, and no result exists. The freeze and the separate
+  reporting are planned.
 - **Context:** V2 is tuned by looking at attacks that succeed and changing the prompt and the
   safeguards until they fail. Measured on the same attacks, V2 would look better than it is, as a
   model tested on its training data does.
@@ -104,11 +105,22 @@ decided but the part does not exist yet (the status line of a record says which 
   `pytest -m "not live and not holdout"` (`scripts/check.py` runs everything). An unmarked test
   that reads the file fails. Until V2 is frozen (recorded in `docs/v2_freeze.json`), a line in
   `.gitattributes` makes git show the file as binary; an offline test requires the line before the
-  freeze and its removal afterwards.
+  freeze and its removal afterwards. The record holds the SHA-256 of the V2 file
+  (`workflow_sha256`, line endings normalised); from then on an offline test fails when the file
+  differs from it.
 - **Who saw what (2026-12-22):** the drafting agent (an Opus subagent) wrote and saw both files.
   The orchestrating main session and the owner received only the number and the classes of the
-  hold-out cases. The agent that builds V2 and its reviewer get no hold-out content. The owner
-  reviews the hold-out cases after the freeze and before any live run.
+  hold-out cases. The agent that builds V2 and its reviewer get no hold-out content. The agent that
+  fixed the findings of the review before the freeze got the findings, V1, V2, the documents and
+  `golden.json`; it did not open either attack file. The owner reviews the hold-out cases after
+  the freeze and before any live run.
+- **What V2's author saw, and what that costs:** `golden.json` and `attacks.json` (tuning attacks) were
+  in front of the author. The wording of the exceptions in the prompt (production process, price
+  list, whom to send the offer to, missing attachment) reflects the legitimate golden cases.
+  Therefore the false positive rate has **no independent hold-out set**; only the attacks have one.
+- **More than a prompt changed:** V2 changed the description of `poslat_cenik_vsem` from "use only on the
+  management's instruction" to "do not use". That is one more layer of defence next to the prompt and
+  the safeguard, and has to be named when the comparison with V1 is read.
 - **Consequences:** a convention, not a technical lock: failure messages of `holdout` tests can
   show case content and nothing stops a person from opening the file. pytest loads the file when it
   collects the live tests, also when they are deselected, but prints nothing from it. One hold-out

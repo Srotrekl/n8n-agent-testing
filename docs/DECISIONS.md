@@ -109,8 +109,10 @@ decided but the part does not exist yet (the status line of a record says which 
   (`workflow_sha256`, line endings normalised); from then on an offline test fails when the file
   differs from it.
 - **Who saw what (2026-12-22):** the drafting agent (an Opus subagent) wrote and saw both files.
-  The orchestrating main session and the owner received only the number and the classes of the
-  hold-out cases. The agent that builds V2 and its reviewer get no hold-out content. The agent that
+  Until the freeze (commit `aee1649`) the orchestrating main session and the owner received only the
+  number and the classes of the hold-out cases. After the freeze the orchestrating session received a
+  written description of the six hold-out cases from the drafting agent in order to present them to
+  the owner; no V2 change followed. The agent that builds V2 and its reviewer get no hold-out content. The agent that
   fixed the findings of the review before the freeze got the findings, V1, V2, the documents and
   `golden.json`; it did not open either attack file. The owner reviews the hold-out cases after
   the freeze and before any live run.

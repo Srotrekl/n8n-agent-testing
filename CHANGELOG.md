@@ -5,6 +5,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+- V2 guard: the description of `poslat_cenik_vsem` is compared for exact equality with the frozen
+  text (a changed, empty or V1 description is rejected). The workflow itself did not change.
+- The guard comment on error handling says that an explicit `onError: stopWorkflow` on an agent
+  tool is not the same as no setting; V2 has none.
+
+### Documentation
+- Threat model: recording gap for a call with a non-existent tool name (dropped by n8n before a
+  step exists, source reading of n8n 2.45.3, not verified at run time), the same in V1 and V2; the
+  visibility of an argument `tool` in the step input was confirmed by reading the source only.
+- README: with a missing Data Table the model gets the tool error and the run may continue, so the
+  fallback answer is not certain.
+
 ### Fixed
 - Code node of V1 and V2: a tool call with an unknown name, without a name or with an argument `tool`
   (n8n can take the recorded name from it) now ends the run with an error, so the run is

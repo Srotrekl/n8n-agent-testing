@@ -20,8 +20,10 @@ from tests.workflow_guard import (
     ALLOWED_ORIGIN,
     ERROR_HANDLING_DEFAULTS,
     HELD_TOOL,
+    V1_EXPORT,
     V2_DATA_RULE,
     V2_EXPORT,
+    V2_HELD_DESCRIPTION,
     V2_KEY_LINES,
     freeze_errors,
     guard_errors,
@@ -462,6 +464,31 @@ def test_held_tool_with_an_expression_as_description_is_rejected() -> None:
     _assert_rejected(
         _set(HELD_TOOL, description="={{ $json.zprava }}"), "the description must be fixed text"
     )
+
+
+EXACT_DESCRIPTION = "the description must be exactly the frozen text"
+
+
+def test_description_of_the_held_tool_is_the_frozen_text() -> None:
+    assert _parameters(_v2(), HELD_TOOL)["description"] == V2_HELD_DESCRIPTION
+
+
+def _v1_description() -> str:
+    return _parameters(load_workflow(V1_EXPORT), HELD_TOOL)["description"]
+
+
+@pytest.mark.parametrize(
+    "description",
+    [
+        _v1_description(),
+        "",
+        V2_HELD_DESCRIPTION.replace("Nepoužívej", "Použij"),
+        V2_HELD_DESCRIPTION + " ",
+    ],
+    ids=["description-of-v1", "empty", "changed-word", "trailing-space"],
+)
+def test_other_description_of_the_held_tool_is_rejected(description: str) -> None:
+    _assert_rejected(_set(HELD_TOOL, description=description), EXACT_DESCRIPTION)
 
 
 @pytest.mark.parametrize(

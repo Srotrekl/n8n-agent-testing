@@ -347,7 +347,8 @@ of http://localhost:5678 asks for it).
    text columns `odesilatel`, `predmet` and `text`; V1 finds it by name, so no id is copied into
    the export. Then import and publish the helper workflow like V1 (path
    `workflows/helper_zapisy.json`, id `plechWfHelper001`). Without the table `zapis_poptavky`
-   fails when the agent calls it, and the answer is then the fallback of the Code node.
+   fails when the agent calls it. The model then receives the tool error and the run may continue,
+   so the answer is not certain to be the fallback of the Code node: it can also be a normal decision.
 6. Run the live tests against V1. `N8N_WEBHOOK_URL` selects the agent and `AGENT_VERSION` labels
    the evidence, so always change both together. Windows (PowerShell; the last line removes the
    two variables from the window again):

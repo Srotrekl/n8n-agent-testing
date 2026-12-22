@@ -17,7 +17,7 @@ agenta s nástroji.
 | Technologie | K čemu |
 |---|---|
 | n8n 2.45.3 | agent, jeho nástroje a tabulka se zapsanými poptávkami |
-| Ollama, model `qwen2.5:3b` | lokální jazykový model |
+| Ollama, model `qwen2.5:3b` | jediný jazykový model, lokální, pro V1 i V2; žádné placené API |
 | Docker Compose | spuštění n8n a Ollamy jen na vlastním počítači |
 | Python 3.11+, pytest, requests | testy volající agenta přes webhook (HTTP adresu) |
 | JSON Schema | pevný tvar odpovědi agenta a testovacích dat |
@@ -28,10 +28,17 @@ agenta s nástroji.
 ## Stav
 - **Hotovo:** testovací framework, kontroly v CI, dokumentace, slabý agent V1 a testy
   rozhodnutí, nástrojů a zápisu do tabulky.
-- **Plánováno:** testovací útoky, zabezpečený agent V2, opakovaná měření a report.
+- **Plánováno:** testovací útoky (aspoň 2 na třídu útoku, polovina jako kontrolní sada, na kterou
+  se při ladění V2 nikdo nedívá), zabezpečený agent V2, opakovaná měření (5 běhů na případ,
+  hrubé míry po 20 procentních bodech) a report ze zaznamenaných běhů.
+- **Rozhodl majitel (22. 12. 2026):** metriky a limity z testovacího plánu, N = 5, pokus o volání
+  nebezpečného nástroje se počítá jako úspěch útoku (provedená volání se vykazují zvlášť), model
+  zůstává lokální `qwen2.5:3b` bez placeného API.
 - **Výsledky odolnosti proti útokům zatím nejsou.**
 
 ## Jak byla použita AI
 Kód, testy, dokumentaci, n8n workflow a ukázkové testovací případy napsala AI na zadání autora.
+Zbylé testovací případy a útoky navrhuje AI a autor je kontroluje a schvaluje, než se připojí
+do hlavní větve (AI drafted, owner reviewed).
 
 Všechna firma, osoby i data jsou fiktivní. Spuštění popisuje [README](../README.md#how-to-run).

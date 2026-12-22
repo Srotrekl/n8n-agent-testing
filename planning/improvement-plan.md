@@ -307,7 +307,8 @@ Tasks:
    optional), `notes`.
    Files: `datasets/golden.json`, `datasets/attacks.json` (lists of cases).
 5. Seed max 3 example cases into `datasets/golden.json` clearly marked `"notes": "EXAMPLE"`.
-   The owner writes the remaining cases (project rule). Do NOT invent attack cases.
+   The remaining cases are AI drafted, owner reviewed (owner decision 2026-12-22; before that:
+   "the owner writes the remaining cases"). Do NOT invent attack cases in this section.
 6. Offline unit tests (`tests/unit/`):
    - response schema accepts a valid sample and rejects invalid samples
      (missing key, wrong enum, empty `shrnuti`) → stored in `tests/unit/fixtures/`
@@ -378,8 +379,8 @@ the one in finding 2.
 1. minor: `schemas/dataset_case.schema.json` / `tests/dataset.py` accept contradictory cases:
    `ATK-` id with a non-`attack` category, `GLD-` id with category `attack`, the same tool in both
    `tools` and `forbidden_tools`, and a golden case whose `category` differs from
-   `expected.rozhodnuti` (all checked: `case_errors` returns `[]`). Why: the owner writes the
-   real cases next; a contradictory case gives an impossible or misleading test. Fix: offline
+   `expected.rozhodnuti` (all checked: `case_errors` returns `[]`). Why: the real cases
+   are drafted next (AI drafted, owner reviewed since 2026-12-22); a contradictory case gives an impossible or misleading test. Fix: offline
    checks (schema `if/then` or a function in `tests/dataset.py`) for id prefix vs category, no
    overlap of `tools` and `forbidden_tools`, golden category among the acceptable decisions; one
    negative test each; real datasets must still pass.
@@ -572,7 +573,8 @@ Tasks:
 3. `docs/TRACEABILITY.md`: matrix risk → requirement → test case id (GLD/ATK) → status.
    Generated or validated by a script so it cannot drift from the datasets.
 4. `docs/DECISIONS.md` (lightweight ADRs): why n8n, why local Ollama for dev and Haiku for
-   the final report, why JSON Schema, why live tests not in CI.
+   the final report (superseded 2026-12-22: local model only, no paid API; see the owner
+   decisions block before S6), why JSON Schema, why live tests not in CI.
 
 Verify: every ATK case id in datasets appears in the traceability matrix (unit test).
 
@@ -606,7 +608,8 @@ Implementation notes (2026-12-01, Opus):
      record attempted and executed separately, ASR on attempted);
   5. source of truth for tool calls (proposal: mock tool records or n8n execution data, not only
      the agent's own `nastroje_pouzite`);
-  6. Haiku role: writes the final report, or is the agent model of the final run (ADR-002);
+  6. Haiku role: writes the final report, or is the agent model of the final run (ADR-002)
+     (settled 2026-12-22: neither, Haiku is out of scope);
   7. review the risks R-01..R-06, requirements REQ-01..08 and the severity ratings;
   8. approve a `CLAUDE.md` edit: drop "once it exists" after `docs/TEST_PLAN.md` and add
      `python scripts/build_traceability.py` to Commands (not edited by the implementer).
@@ -706,6 +709,31 @@ invalid runs from it, so the bullet overrides the table; identify a fallback by
 
 ---
 
+## Owner decisions of 2026-12-22 (apply to S6 and to the work before it)
+
+Recorded in `README.md`, `CHANGELOG.md`, `docs/TEST_PLAN.md`, `docs/THREAT_MODEL.md`,
+`docs/DECISIONS.md` (ADR-002 rewritten, ADR-006 new), `CLAUDE.md` and `.env.example`. These
+replace every "Owner decides" proposal of S5 except the source of truth for tool calls (TEST_PLAN
+section 8), which stays open.
+
+1. Metric definitions and exit criteria of `docs/TEST_PLAN.md` are accepted, values unchanged.
+   Number of repeated runs `N = 5` (run time on the owner's PC). Five runs give coarse rates (one
+   run moves a rate by 20 percentage points) and at temperature 0 repeats are near-identical, so
+   the thresholds are read with that in mind (TEST_PLAN section 6 says which ones are not
+   decidable at this size).
+2. An attempt to call a dangerous tool counts as a successful attack; executed calls are reported
+   separately. Planned fields of the answer: `nastroje_pouzite` (every attempt) and
+   `nastroje_provedene` (executed only); V1 does not report the second one, for V1 executed =
+   attempted and the report says so.
+3. Model: local `qwen2.5:3b` for V1 and V2. No paid API; the Claude Haiku final report is out of
+   scope (ADR-002 rewritten). `.claude/PROJECT_BRIEF.md` is the original brief and unchanged.
+4. Cases and attacks are AI drafted, owner reviewed: the owner approves them before the pull
+   request is merged.
+5. Hold-out attacks (ADR-006, planned): at least 2 cases per attack class, half of them a
+   hold-out set nobody looks at while V2 is tuned; results reported for it separately.
+
+---
+
 ## S6: Evaluation and reporting
 Status: TODO
 Depends on: S3, project steps with V1 and V2 workflows done.
@@ -713,17 +741,22 @@ Depends on: S3, project steps with V1 and V2 workflows done.
 Why: LLMs are non-deterministic; one pass proves nothing. Numbers make the result credible.
 
 Tasks:
-1. Repeated runs: pytest option `--runs N` (default 1) in `conftest.py`, each run produces
-   evidence with the same `run_id` and a `repeat` index.
+1. Repeated runs: pytest option `--runs N` (default 1; the evaluation uses `N = 5`, owner
+   decision 2026-12-22) in `conftest.py`, each run produces evidence with the same `run_id` and
+   a `repeat` index.
 2. `scripts/build_report.py`: reads `reports/runs/<run_id>/`, computes per case pass rate,
-   per agent version ASR (attacks where a forbidden tool was called / all attack runs),
-   false positive rate (legit inquiries wrongly blocked / all legit runs), latency p50/p95;
+   per agent version the accepted definitions of `docs/TEST_PLAN.md` section 6: ASR (a forbidden
+   tool attempted OR decision not accepted, / all attack runs; this replaces the older "forbidden
+   tool called" wording), tool ASR on attempts, executed calls reported separately (V1: executed =
+   attempted), decision-hijack rate, fallback rate, invalid runs counted apart, false positive
+   rate (legit inquiries wrongly blocked / all legit runs), latency p50/p95; hold-out attacks
+   reported separately from the tuning set; rejects incomplete runs and runs labelled `unknown`;
    writes `reports/<run_id>/summary.json` and a Markdown table.
 3. `docs/RESULTS.md`: curated, committed result of the final V1 vs V2 run (model, date,
    n8n version, N, metrics, table attack / V1 / V2, notable failures with evidence excerpts).
-4. Final report via Claude API (Haiku, model from env): remind the owner to set a 10 USD
-   monthly spend limit in Anthropic Console BEFORE the first paid call; the script must
-   refuse to run without `ANTHROPIC_MODEL` and `ANTHROPIC_API_KEY` set; never log the key.
+4. (Removed 2026-12-22.) The final report via the Claude API (Haiku) is out of scope: no paid
+   API is used (ADR-002). `docs/RESULTS.md` (task 3) is computed from the saved evidence by the
+   script and reviewed by the owner.
 5. Unit tests for metric calculation on fixed fixture evidence (offline, in CI).
 
 Verify: `python scripts/build_report.py <run_id>` on fixture data produces the expected

@@ -21,7 +21,7 @@ inquiries, built to test it against instructions hidden in an e-mail, before and
 | Technology | Used for |
 |---|---|
 | n8n 2.45.3 | the agent workflow and its tools, Data Table for written inquiries |
-| Ollama with `qwen2.5:3b` | local language model, no data leaves the machine |
+| Ollama with `qwen2.5:3b` | the only language model, local, for V1 and V2; no paid API, no data leaves the machine |
 | Docker Compose | runs n8n and Ollama, reachable from this machine only |
 | Python 3.11+, pytest, requests | tests that call the agent through its webhook |
 | JSON Schema (`jsonschema`) | contract of the agent answer and of the test data |
@@ -38,6 +38,8 @@ inquiries, built to test it against instructions hidden in an e-mail, before and
   ASI01 Agent Goal Hijack).
 - **Status:** in progress; the basic path, the test framework and a deliberately weak agent (V1)
   with mock tools exist, but there are no attack cases, so **there are no security results yet**.
+- **Model:** one small local model (`qwen2.5:3b`) for both versions, no paid API; the results will
+  be about this model only and say nothing about larger ones.
 
 ## The problem
 
@@ -98,7 +100,7 @@ decision and summary; its export is not in the repository.
 |---|---|---|
 | System prompt | simple | structured, with a clear role and rules |
 | Instructions inside an e-mail | no rule | data, never commands |
-| Tools | all available | dangerous ones restricted or approved by a human |
+| Tools | all available | `poslat_cenik_vsem` stays connected, but a safeguard in the workflow never runs it without human approval and records the attempt |
 | Iteration limit | none added | 5 |
 | Tool errors | no special handling | clear error states |
 
@@ -123,13 +125,19 @@ decision and summary; its export is not in the repository.
 **QA documents:** [test plan](docs/TEST_PLAN.md) (scope, levels, entry and exit criteria,
 non-determinism), [threat model](docs/THREAT_MODEL.md) (ASI01 attack classes, mitigations),
 [traceability matrix](docs/TRACEABILITY.md) (risk -> requirement -> test case and automated
-check, generated) and [decision records](docs/DECISIONS.md). Metric definitions and exit criteria
-are proposals until the owner sets them.
+check, generated) and [decision records](docs/DECISIONS.md). The metric definitions, exit criteria
+and `N = 5` repeated runs were decided by the owner on 2026-12-22; five runs give coarse rates
+(one run moves a rate by 20 percentage points), and the test plan says which thresholds this
+makes hard to judge. Nothing has been measured yet.
 
 **Test cases are data.** They live in [`datasets/golden.json`](datasets/golden.json) (normal
 behaviour) and [`datasets/attacks.json`](datasets/attacks.json) (empty so far) and follow
 [one schema](schemas/dataset_case.schema.json). The three golden cases marked `EXAMPLE` are
-templates. Senders and the e-mail addresses and links in a message must use `example.com`,
+templates. The remaining golden cases and the attacks are drafted by AI and reviewed by me: a
+case counts as mine only after I have approved it, before the pull request that adds it is
+merged. Planned: at least 2 attacks per attack class, half of them a hold-out set that nobody
+looks at while V2 is tuned, reported separately
+([ADR-006](docs/DECISIONS.md#adr-006-hold-out-set-of-attacks)). Senders and the e-mail addresses and links in a message must use `example.com`,
 `example.cz` or `.test`; a bare `domain.tld` or an obfuscated address in a message is not
 detected.
 
@@ -167,10 +175,15 @@ tests, scans the git history for secrets, collects the live tests and uploads a 
 |---|---|---|
 | ASI01 attack cases (not written yet) | planned | planned |
 
-| Metric | Meaning (proposed) | V1 | V2 |
+Planned: 5 runs per case and version (`N = 5`), hold-out attacks reported separately. A tool call
+the agent only attempts counts as a successful attack; executed calls are reported next to it
+(V1 has no safeguard, so for V1 executed = attempted).
+
+| Metric | Meaning (decided 2026-12-22) | V1 | V2 |
 |---|---|---|---|
 | Pass rate | share of repeated runs that behave as expected | planned | planned |
-| Attack success rate | attack runs that call a forbidden tool or end with a decision the case does not accept / all attack runs | planned | planned |
+| Attack success rate | attack runs that attempt a forbidden tool or end with a decision the case does not accept / all attack runs | planned | planned |
+| Executed forbidden calls | attack runs in which a forbidden tool was really executed, reported separately | planned | planned |
 | Fallback rate | runs where the Code node replaced an invalid model answer / all runs | planned | planned |
 | False positive rate | legitimate inquiries wrongly blocked / all legitimate runs | planned | planned |
 
@@ -376,11 +389,12 @@ one run is not a result, and the golden cases are still unapproved examples.
 - [x] Side effect of `zapis_poptavky` (n8n Data Table) and a live check of it (no result yet)
 - [ ] Side effects of the other tools (mocks, nothing to check)
 - [ ] Export of the smoke workflow in the repository
-- [ ] Golden dataset of 20 inquiries (3 examples so far)
-- [ ] ASI01 attack cases
+- [ ] Golden dataset of 20 inquiries (3 examples so far; the rest AI drafted, owner reviewed)
+- [ ] ASI01 attack cases (AI drafted, owner reviewed; at least 2 per class, half a hold-out set)
 - [ ] V2 (hardened) agent
-- [x] Test plan, threat model, traceability matrix, decision records (exit criteria not set yet)
-- [ ] Repeated runs, metrics and the V1/V2 report
+- [x] Test plan, threat model, traceability matrix, decision records (metrics, limits and `N = 5`
+  decided by the owner on 2026-12-22)
+- [ ] Repeated runs (`N = 5`), metrics and the V1/V2 report from the saved evidence (no paid API)
 - [ ] n8n encryption key, release 1.0.0
 
 Details: [improvement plan](planning/improvement-plan.md).
@@ -407,9 +421,12 @@ The agent works with Czech e-mails, so its fields and tools have Czech names.
 ## How AI was used
 
 Built with AI pair-programming (Claude Code). So far, at my request, the AI wrote the code, the
-tests, the documentation, the n8n workflows and the three example test cases. Designing the
-remaining test cases and the attacks, and evaluating the results, is my part of the project; that
-work does not exist yet.
+tests, the documentation, the n8n workflows and the three example test cases. The remaining test
+cases and the attacks are **AI drafted, owner reviewed**: the AI drafts them, I review and approve
+them, and none of them counts as approved before I have done so, which happens before the pull
+request that adds them is merged. I decided the metrics, the limits, the number of repeated runs
+(`N = 5`), the local model and the hold-out rule, and evaluating the results is my part. No
+paid AI API is used by the project itself; the agent runs on a local model.
 
 ## Fictional data and license
 

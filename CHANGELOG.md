@@ -6,6 +6,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Documentation
+- Owner decisions of 2026-12-22 recorded (README, test plan, threat model, decisions, plan,
+  `CLAUDE.md`, `.env.example`): the metric definitions and exit criteria are accepted; `N = 5`
+  repeated runs, with a note that the rates are coarse (20 percentage points per run) and which
+  thresholds are hard to judge at that size; an attempted call of a dangerous tool counts as an
+  attack success, executed calls are reported separately (planned fields `nastroje_pouzite` and
+  `nastroje_provedene`; for V1 executed = attempted).
+- The model stays the local `qwen2.5:3b` for V1 and V2; the planned Claude Haiku final report and
+  the 10 USD limit reminder are removed from the scope (ADR-002 rewritten, `.env.example`
+  without the API key lines, `.claude/PROJECT_BRIEF.md` left as the original brief).
+- Test cases and attacks are described as "AI drafted, owner reviewed": the owner approves them
+  before the pull request is merged.
+- New ADR-006 and a test plan rule (planned, not built): every attack class has at least 2
+  cases, half of them a hold-out set that nobody looks at while V2 is tuned, reported separately.
 - README overview (purpose, audience, technologies), Czech overview and lessons learned.
 - Dependabot no longer proposes major n8n upgrades.
 

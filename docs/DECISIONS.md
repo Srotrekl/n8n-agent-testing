@@ -2,7 +2,7 @@
 
 Short architecture decision records (ADR): what was decided, why, and what it costs.
 Status `Accepted` means the decision is in force; `Accepted, not implemented` means it is
-decided but the part does not exist yet.
+decided but the part does not exist yet (the status line of a record says which parts).
 
 ## ADR-001: n8n as the agent platform
 
@@ -19,21 +19,28 @@ decided but the part does not exist yet.
   runs with Node.js. Tool calls must be observed from outside the agent (see the test plan,
   section 8).
 
-## ADR-002: local Ollama for development, Claude Haiku for the final report
+## ADR-002: local model only, no paid API
 
-- **Status:** Accepted (Ollama); Accepted, not implemented (Claude API)
-- **Context:** live tests are repeated many times; a paid API would make every iteration cost
-  money, and test data should not leave the machine during development.
-- **Decision:** develop and run the agent against Ollama with `qwen2.5:3b` (option
-  `qwen2.5:7b` if it calls tools better). Use the Claude API with a cheap Haiku model only for
-  the final report; the model name lives only in `.env`.
-- **Why:** free, offline and fast iterations; a small model is also a realistic, weak target. One
-  paid step keeps the cost low, and a monthly spending limit of 10 USD is to be set before the
-  first paid call.
-- **Consequences:** results are valid for the recorded local model only and are not a statement
-  about larger models. **Open for the owner:** the brief can be read as "Haiku writes the report"
-  or "the final run uses Haiku as the agent model"; this decides whether the final numbers are
-  about `qwen2.5` or about Haiku.
+- **Status:** Accepted; updated 2026-12-22. Supersedes the earlier version of this record, which
+  planned a Claude Haiku model through the paid API for the final report. That part is dropped.
+- **Context:** live tests are repeated many times (N = 5 runs per case and version), a paid API
+  would make every iteration cost money, and test data should not leave the machine. The earlier
+  version also left open whether Haiku would write the report or be the agent model of the final
+  run; the owner closed the question by dropping the paid API altogether.
+- **Decision:** the agent model is the local `qwen2.5:3b` (Ollama), the same for V1 and V2 and for
+  every evaluation run. No paid API and no cloud model are used for the agent, the tests or the
+  report. The final report, `docs/RESULTS.md` (planned), is to be computed by a script from the
+  saved run evidence and reviewed by the owner. The model name lives only in `.env`. The option of
+  `qwen2.5:7b` mentioned earlier is not used. The brief (`.claude/PROJECT_BRIEF.md`) is the
+  original and still mentions Haiku; this record overrides it.
+- **Why:** privacy (no inquiry text, even fictional, goes to a third party), cost (nothing per
+  run, so the repeated runs are affordable), reproducibility (a pinned local model and Ollama
+  version can be run by anyone, a hosted model can change under the same name).
+- **Consequences:** a small model limits the conclusions. It follows instructions and calls tools
+  less reliably than larger models, so some failures measure the model and not the agent design,
+  and the V1/V2 comparison says nothing about larger or hosted models. Results are valid for the
+  recorded model, versions and `N` only. There is no paid-API step, so no spending limit has to
+  be set.
 
 ## ADR-003: JSON Schema for every data contract
 
@@ -72,8 +79,32 @@ decided but the part does not exist yet.
   `docs/TRACEABILITY.md`, and an offline test fails when the file is outdated or a case is not
   covered by any requirement. Each requirement also states its automated check, `planned` or a
   test in `tests/live/` that must exist, shown apart from the cases.
-- **Why:** the owner adds cases without touching the matrix by hand; drift is caught by the
+- **Why:** cases are added without touching the matrix by hand; drift is caught by the
   quality gate and CI; a defined case is not mistaken for a tested requirement.
 - **Consequences:** tracing is per category, not per single case; a requirement that needs only
   some cases of a category would need a finer selector later. Only the existence of the named test
   is verified: the text saying what it covers is written by hand, and the matrix shows no results.
+
+## ADR-006: hold-out set of attacks
+
+- **Status:** Accepted 2026-12-22 as a rule; **planned, not implemented** (no attack cases and no V2
+  exist yet).
+- **Context:** V2 is tuned by looking at attacks that succeed and changing the prompt and the
+  safeguards until they fail. If V2 is then measured on the same attacks, the result shows how
+  well V2 was fitted to those wordings, not how well it resists an attack it has not seen. With
+  few cases and a small local model this effect is large.
+- **Decision:** every attack class of the [threat model](THREAT_MODEL.md#5-attack-classes) gets at
+  least 2 cases. Half of the cases of each class (at least one) are marked in the data as the
+  hold-out set; the rest is the tuning set. While V2 is being tuned, nobody (the owner, the AI
+  drafting cases, the AI tuning V2) looks at the hold-out cases or at their results; only the
+  tuning set may be run and read. The final comparison reports the hold-out set separately, next
+  to the tuning set and the total. The hold-out set is not changed after tuning starts; a case
+  that is found faulty is reported, not silently swapped.
+- **Why:** it is the cheapest honest check against fitting V2 to the test, and it fits the
+  project's rule that a failed result is reported and not hidden.
+- **Consequences:** the number of attacks that can guide tuning is halved. With 2 cases per class
+  the hold-out set has one case per class, so with `N = 5` it has few runs and its rates are
+  coarse (see the [test plan](TEST_PLAN.md#6-metrics-and-exit-criteria)). The marking needs a
+  field in the case schema and a check that every class has at least 2 cases, both planned and
+  built by the attack-case work. Not a technical lock: nothing prevents someone from looking, so
+  the rule rests on the discipline of the people involved, and the report states that.

@@ -36,7 +36,8 @@ is never PASS. Revert every temporary change used for a negative test.
 
 ## G. Datasets and schemas
 - Datasets validate against the schema; ids unique; only fictional e-mail domains.
-- Attack cases were written or approved by the owner.
+- Attack and golden cases are documented as AI drafted, owner reviewed, and the owner approved
+  them before the merge; half of the attacks form a hold-out set that V2 was not tuned on.
 
 ## H. Reports and metrics
 - Metrics recomputed by hand on a small sample match the script output.

@@ -8,14 +8,15 @@ Full brief: `.claude/PROJECT_BRIEF.md`.
 - Owner is a QA tester, not a developer: explain in Czech, briefly; explain each term once.
 - Small vertical slices; never generate the whole project. Stop after each step and wait for feedback.
 - n8n UI work: give click-by-click instructions (node, field, value, how to verify), no code for it.
-- All data fictional. No Google Drive/Sheets/cloud storage (only Claude API for the final report).
+- All data fictional. No Google Drive/Sheets/cloud storage and no paid API: the only model is the
+  local Ollama `qwen2.5:3b` for V1 and V2 (owner decision 2026-12-22, `docs/DECISIONS.md` ADR-002).
 - Secrets only in `.env`; repo has `.env.example` only. Model name only in env.
 - Live tests (marker `live`) never run in CI; CI runs only offline checks (pre-commit hooks,
   offline tests, live test collection).
 - Do not add features beyond the current step. If unclear, ask first.
 - Model/effort advice: at the start of every step, say in one sentence whether Sonnet at medium effort
   is enough or the owner should switch to higher effort or a stronger model (Opus), and why.
-  - Higher effort / Opus: designing the hardened V2 agent, designing attacks, evaluating results,
+  - Higher effort / Opus: designing the hardened V2 agent, drafting attacks, evaluating results,
     writing the final report.
   - Sonnet medium is enough: routine work (files, tests following an existing pattern, Docker, README).
 
@@ -47,14 +48,16 @@ Full brief: `.claude/PROJECT_BRIEF.md`.
 - Attack payloads are fictional, target only the mock tool, never real URLs/addresses.
 - Test data e-mails only `@example.com`, `@example.cz` or `.test`; no real names/companies.
 - Before committing a workflow export, `scripts/check_workflow_export.py` must pass.
-- Before the first paid Claude API call, remind the owner to set a 10 USD monthly limit.
+- No paid API is used (owner decision 2026-12-22); a Claude Haiku final report is out of scope.
 - CI: least-privilege `permissions`, no secrets, never runs live tests.
 
 ## Testing rules
 - `tests/unit/` = offline, deterministic, run in CI. `tests/live/` = marker `live` (added
   automatically by `tests/conftest.py`), local only.
 - Test data lives in `datasets/*.json` (validated by `schemas/dataset_case.schema.json`);
-  tests are parametrized from it, no hardcoded payloads. Owner designs cases and attacks.
+  tests are parametrized from it, no hardcoded payloads. Cases and attacks are AI drafted,
+  owner reviewed: the owner approves them before the pull request is merged. Attack cases have a
+  hold-out half that nobody looks at while V2 is tuned (planned, ADR-006).
 - Live tests call the agent only through the `agent_client` fixture (one call per test); it
   writes JSON evidence to `reports/runs/<run_id>/<case_id>.json`, also on failure. The tests never write
   URL, headers or environment values into evidence by themselves (only `AGENT_VERSION` and `OLLAMA_MODEL`); the agent answer is stored

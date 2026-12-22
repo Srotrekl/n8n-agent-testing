@@ -12,3 +12,7 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    ignore:
+      # a major n8n upgrade can break the exported workflows; do it deliberately
+      - dependency-name: n8nio/n8n
+        update-types: [version-update:semver-major]

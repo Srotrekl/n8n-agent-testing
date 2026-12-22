@@ -601,6 +601,7 @@ CHAIN_NODES = ["Webhook", "Edit Fields", "AI Agent", "Code", WRITING_TOOL]
         ("continueOnFail", True),
         ("alwaysOutputData", True),
         ("retryOnFail", True),
+        ("executeOnce", True),
     ],
     ids=[
         "continue-regular-output",
@@ -608,6 +609,7 @@ CHAIN_NODES = ["Webhook", "Edit Fields", "AI Agent", "Code", WRITING_TOOL]
         "continue-on-fail",
         "always-output-data",
         "retry-on-fail",
+        "execute-once",
     ],
 )
 def test_chain_node_that_hides_a_failed_run_is_rejected(

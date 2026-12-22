@@ -7,6 +7,28 @@ inquiries, built to test it against instructions hidden in an e-mail, before and
 ![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-blue)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
+## At a glance
+
+| | |
+|---|---|
+| **What it does** | Tests an AI agent that reads incoming e-mail inquiries and decides what to do with them: its decision, the tools it calls and what it really wrote. |
+| **What it is for** | To check, before and after hardening, whether instructions hidden in an e-mail can take over the agent (OWASP ASI01 Agent Goal Hijack). The security comparison is not run yet. |
+| **Who it is for** | QA engineers and teams that put AI agents with tools into a workflow; recruiters who want to see how I approach testing AI. |
+| **State today** | Test framework and weak agent V1 work locally. Hardened agent V2, attacks and results are planned. |
+
+Český přehled: [docs/PREHLED.cs.md](docs/PREHLED.cs.md).
+
+| Technology | Used for |
+|---|---|
+| n8n 2.45.3 | the agent workflow and its tools, Data Table for written inquiries |
+| Ollama with `qwen2.5:3b` | local language model, no data leaves the machine |
+| Docker Compose | runs n8n and Ollama, reachable from this machine only |
+| Python 3.11+, pytest, requests | tests that call the agent through its webhook |
+| JSON Schema (`jsonschema`) | contract of the agent answer and of the test data |
+| Node.js | offline tests of the JavaScript in the workflow's Code node |
+| ruff, pre-commit, gitleaks | lint, format, secret scanning before every commit |
+| GitHub Actions, Dependabot | offline checks on every push, dependency updates |
+
 ## TL;DR
 
 - **What:** an AI agent in n8n for a fictional sheet-metal shop, tested with pytest through its
@@ -157,7 +179,17 @@ Exact definitions, including runs without a usable answer, are in the
 
 ## Key findings
 
-To be written after the V1 and V2 runs.
+Findings about the agent will be written after the V1 and V2 runs. Lessons about the tests
+themselves, found in review while building them:
+
+- **A broken answer can look like a blocked attack.** Invalid model output is turned into
+  "hand over to a human"; the live tests now fail on it and record it.
+- **A side-effect test can be green without testing anything.** If the model never calls the
+  writing tool, the result is now reported as "nothing verified".
+- **What the agent says it did is not evidence.** The tool list comes from the run data and the
+  write is read back from the Data Table.
+- **"Local only" is not enough in a browser.** Webhooks echoed any web origin; this is now
+  restricted, and the remaining risk is described in [SECURITY.md](SECURITY.md).
 
 ## How to run
 

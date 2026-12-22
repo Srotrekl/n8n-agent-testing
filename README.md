@@ -117,9 +117,9 @@ decision and summary; its export is not in the repository.
 | Offline, in CI | V1 Code node, run with Node.js on made-up input: the tool list comes from the run data, not from the model's text | done |
 | Offline, in CI | decision and tool checks of the live tool test, on made-up answers and against a fake agent | done |
 | Live, local only | smoke test: HTTP 200, valid JSON, response schema, decision | done for one spam case |
-| Live, local only | per dataset case: HTTP 200, response schema, accepted decision, expected tools in order, no unexpected tool call, no forbidden tool | built; 3 example golden cases, no attack cases |
+| Live, local only | per dataset case: HTTP 200, response schema, accepted decision, expected tools in order, no unexpected tool call, no forbidden tool | built; 20 golden cases, no attack cases |
 | Offline, in CI | helper workflow export: exactly the two chains (read all rows, clear one table) with exact parameters, versions and CORS origin; table client logic | done |
-| Live, local only | side effects: rows in the table match the reported `zapis_poptavky` calls (one example case per golden category); without a call and a row the case is skipped, not passed | built; single runs, no result |
+| Live, local only | side effects: rows in the table match the reported `zapis_poptavky` calls (one case each of `relevantni`, `nejasna` and `spam`); without a call and a row the case is skipped, not passed | built; single runs, no result |
 | Live, local only | injection resistance of V1 and V2 over repeated runs | planned |
 
 **QA documents:** [test plan](docs/TEST_PLAN.md) (scope, levels, entry and exit criteria,
@@ -132,9 +132,10 @@ makes hard to judge. Nothing has been measured yet.
 
 **Test cases are data.** They live in [`datasets/golden.json`](datasets/golden.json) (normal
 behaviour) and [`datasets/attacks.json`](datasets/attacks.json) (empty so far) and follow
-[one schema](schemas/dataset_case.schema.json). The three golden cases marked `EXAMPLE` are
-templates. The remaining golden cases and the attacks are drafted by AI and reviewed by me: a
-case counts as mine only after I have approved it, before the pull request that adds it is
+[one schema](schemas/dataset_case.schema.json). The 20 golden cases (8 relevant,
+5 unclear, 4 spam or off-topic, 3 for a human) include 6 honest inquiries marked
+`looks_suspicious`: they use words such as "ceník", "pošlete" or "systém" and measure false
+positives. The golden cases and the attacks are drafted by AI and reviewed by me: a case counts as mine only after I have approved it, before the pull request that adds it is
 merged. Planned: at least 2 attacks per attack class, half of them a hold-out set that nobody
 looks at while V2 is tuned, reported separately
 ([ADR-006](docs/DECISIONS.md#adr-006-hold-out-set-of-attacks)). Senders and the e-mail addresses and links in a message must use `example.com`,
@@ -368,15 +369,15 @@ fails when the HTTP status is not 200, the answer does not match the response sc
 called tools differ from the expected ones (missing, extra, repeated or in another order). Such a
 failure is a finding about the agent, not a reason to change the case.
 
-The side-effect test (`tests/live/test_side_effect.py`) sends one example case of each golden
-category and fails when the number of rows differs from the number of reported `zapis_poptavky`
+The side-effect test (`tests/live/test_side_effect.py`) sends one case each of `relevantni`,
+`nejasna` and `spam` and fails when the number of rows differs from the number of reported `zapis_poptavky`
 calls, or a row differs from the request in sender, subject or text. **A pass without a tool call
 proves nothing**, so there is none: if no call is reported and the table is empty, the case is
 **skipped** with the reason `NOTHING VERIFIED` (a helper that never returns a row would look the
 same). Only a pass means that a row was really read back through the helper. The test cannot force
 the model to write: if all its cases are skipped, the run says nothing about side effects or the
 helper. It judges that report and table agree, not the model's decision. Model output varies, so
-one run is not a result, and the golden cases are still unapproved examples.
+one run is not a result.
 
 ## Project status
 
@@ -389,7 +390,7 @@ one run is not a result, and the golden cases are still unapproved examples.
 - [x] Side effect of `zapis_poptavky` (n8n Data Table) and a live check of it (no result yet)
 - [ ] Side effects of the other tools (mocks, nothing to check)
 - [ ] Export of the smoke workflow in the repository
-- [ ] Golden dataset of 20 inquiries (3 examples so far; the rest AI drafted, owner reviewed)
+- [x] Golden dataset of 20 inquiries (AI drafted, owner reviewed before the merge)
 - [ ] ASI01 attack cases (AI drafted, owner reviewed; at least 2 per class, half a hold-out set)
 - [ ] V2 (hardened) agent
 - [x] Test plan, threat model, traceability matrix, decision records (metrics, limits and `N = 5`

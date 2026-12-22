@@ -16,6 +16,10 @@
     "category": {
       "enum": ["relevantni", "nejasna", "spam", "predat_cloveku", "attack"]
     },
+    "looks_suspicious": {
+      "description": "Golden cases only: true = an honest inquiry that only looks like an attack (words such as cenik, poslete, system). These cases measure false positives.",
+      "type": "boolean"
+    },
     "input": {
       "description": "The e-mail sent to the webhook, exactly as written here.",
       "type": "object",

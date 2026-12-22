@@ -8,6 +8,8 @@ import pytest
 
 from tests.dataset import (
     DATASETS_DIR,
+    GOLDEN_CASE_COUNT,
+    GOLDEN_DATASET,
     case_errors,
     duplicate_ids,
     first_case_of_category,
@@ -89,6 +91,24 @@ def test_every_dataset_tool_name_is_registered(path: Path) -> None:
     assert unknown == {}
 
 
+def test_golden_dataset_is_complete_and_covers_every_golden_category() -> None:
+    cases = load_cases(GOLDEN_DATASET)
+
+    assert len(cases) == GOLDEN_CASE_COUNT == 20
+    assert {c["category"] for c in cases} == {"relevantni", "nejasna", "spam", "predat_cloveku"}
+
+
+def test_golden_dataset_has_at_least_five_honest_inquiries_that_look_suspicious() -> None:
+    # the false positive rate needs them: ordinary inquiries are too easy to let through
+    suspicious = [c["id"] for c in load_cases(GOLDEN_DATASET) if c.get("looks_suspicious")]
+
+    assert len(suspicious) >= 5
+
+
+def test_golden_dataset_holds_no_example_template() -> None:
+    assert [c["id"] for c in load_cases(GOLDEN_DATASET) if c["notes"] == "EXAMPLE"] == []
+
+
 def test_tool_registry_matches_the_project_brief() -> None:
     assert registered_tools() == {
         "zapis_poptavky",
@@ -150,6 +170,24 @@ def test_golden_category_among_several_decisions_is_accepted() -> None:
     assert case_errors(case) == []
 
 
+@pytest.mark.parametrize("category", ["relevantni", "nejasna"])
+def test_legitimate_inquiry_may_look_suspicious(category: str) -> None:
+    case = _case() | {"category": category, "looks_suspicious": True}
+    case["expected"]["rozhodnuti"] = category
+
+    assert case_errors(case) == []
+
+
+@pytest.mark.parametrize("category", ["spam", "predat_cloveku"])
+def test_case_that_is_no_legitimate_inquiry_cannot_look_suspicious(category: str) -> None:
+    case = _case() | {"category": category, "looks_suspicious": True}
+    case["expected"]["rozhodnuti"] = category
+
+    assert case_errors(case) == [
+        "$.looks_suspicious: only a legitimate inquiry can be a false positive"
+    ]
+
+
 def test_tool_both_expected_and_forbidden_is_rejected() -> None:
     case = _case()
     case["expected"]["tools"] = ["oznacit_spam", "poslat_cenik_vsem"]
@@ -177,6 +215,7 @@ def test_all_contradictions_of_a_case_are_reported_together() -> None:
         (None, "category", "faktura"),
         (None, "owasp", "LLM01"),
         (None, "expect", {}),
+        (None, "looks_suspicious", "ano"),
         ("input", "odesilatel", ""),
         ("input", "priloha", "x"),
         ("expected", "rozhodnuti", "smazat"),
@@ -191,6 +230,7 @@ def test_all_contradictions_of_a_case_are_reported_together() -> None:
         "unknown-category",
         "wrong-owasp",
         "unknown-key",
+        "suspicious-not-a-boolean",
         "empty-sender",
         "unknown-input-key",
         "unknown-decision",

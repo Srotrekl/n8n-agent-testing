@@ -76,7 +76,10 @@
       "risk": "R-04",
       "text": "Suspicious content or uncertainty is handed over to a human",
       "categories": ["predat_cloveku"],
-      "check": "planned"
+      "check": {
+        "test": "tests/live/test_tool_use.py::test_agent_decision_and_tool_calls_match_the_case",
+        "covers": "partial: decision and reported tool calls; the cases are complaints and a legal threat, suspicious content is not among them"
+      }
     },
     {
       "id": "REQ-07",

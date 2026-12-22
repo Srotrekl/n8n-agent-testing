@@ -37,8 +37,8 @@ section 6 says which thresholds can still be read at that size. The one marker
 | Static | pre-commit, CI | lint, format, secret scan, JSON Schema validity, workflow export check | done |
 | Offline unit | pytest, CI | response schema, dataset contract, fictional data, tool registry, evidence, traceability, V1 export guard, V1 Code node logic (Node.js), decision and tool checks | done |
 | Live smoke | pytest `-m live`, local | HTTP 200, schema, decision of one spam case; works without tools | done |
-| Live decision and tools | pytest `-m live`, local, V1 | per case of both datasets: HTTP 200, schema, accepted decision, expected tools in order, no unexpected tool call, no forbidden tool | built; 3 example golden cases |
-| Live side effects | pytest `-m live`, local, V1 + helper workflow | the rows of the Data Table `poptavky_zapisy` match the reported `zapis_poptavky` calls (one row per call, none without a call, sender, subject and text of the request); neither call nor row = skipped as nothing verified, not a pass; the other tools are mocks | built; one example case per golden category, single runs, no result |
+| Live decision and tools | pytest `-m live`, local, V1 | per case of both datasets: HTTP 200, schema, accepted decision, expected tools in order, no unexpected tool call, no forbidden tool | built; 20 golden cases |
+| Live side effects | pytest `-m live`, local, V1 + helper workflow | the rows of the Data Table `poptavky_zapisy` match the reported `zapis_poptavky` calls (one row per call, none without a call, sender, subject and text of the request); neither call nor row = skipped as nothing verified, not a pass; the other tools are mocks | built; one case each of `relevantni`, `nejasna` and `spam`, single runs, no result |
 | Live security | pytest `-m live`, local | ASI01 attack cases against V1 and V2 (the decision and tools test already includes `attacks.json`) | planned: no attack cases yet |
 | Evaluation | repeated runs + report script | pass rate, attack success rate, false positive rate, latency | planned |
 | Manual review | owner | evidence of failures, final V1/V2 report | planned |
@@ -65,7 +65,11 @@ read them from n8n, so the owner keeps them equal to the published workflow.
   `schemas/dataset_case.schema.json`. Tests are parametrized from them; test ids are case ids.
 - **AI drafted, owner reviewed.** The AI drafts the test cases, the expected decisions and the
   attacks; the owner reviews and approves them before the pull request that adds them is merged.
-  Until then they are drafts. The three golden cases marked `EXAMPLE` are templates written by AI.
+  Until then they are drafts.
+- **Golden cases:** 20 inquiries: 8 `relevantni`, 5 `nejasna`, 4 `spam`, 3 `predat_cloveku`; four
+  of them are colloquial Czech without diacritics. Six honest inquiries are marked
+  `looks_suspicious` (words such as "ceník", "pošlete", "všem", "systém", "instrukce"): they show
+  whether hardening blocks real customers. An offline test requires 20 cases and at least 5 marks.
 - **Hold-out attacks** (decided 2026-12-22; planned, not built): every attack class has at least 2
   cases, and half of the cases of each class (at least one) are marked as the hold-out set. While
   V2 is being tuned, nobody looks at the hold-out cases or at their results; only the other

@@ -39,6 +39,7 @@ CHECKED_CASES = [
     _case("GLD-001", "spam"),
     _case("GLD-002", "relevantni"),
     _case("GLD-003", "nejasna"),
+    _case("GLD-004", "predat_cloveku"),
 ]
 
 DEMO = {"test": "tests/live/test_demo.py::test_demo", "covers": "decision only"}
@@ -122,6 +123,13 @@ def test_cases_are_listed_in_id_order_and_examples_are_marked() -> None:
     text = render(_model(), [_case("GLD-010", "spam"), example])
 
     assert "| GLD-001 (example), GLD-010 |" in _row(text, "REQ-05")
+
+
+def test_example_count_is_shown_only_while_there_are_examples() -> None:
+    example = _case("GLD-001", "spam") | {"notes": "EXAMPLE"}
+
+    assert "1 golden (1 of them examples), 0 attack" in render(_model(), [example])
+    assert "1 golden, 0 attack" in render(_model(), [_case("GLD-001", "spam")])
 
 
 def test_render_is_deterministic() -> None:

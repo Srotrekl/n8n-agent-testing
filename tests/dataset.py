@@ -12,8 +12,12 @@ ROOT = Path(__file__).resolve().parent.parent
 DATASETS_DIR = ROOT / "datasets"
 GOLDEN_DATASET = DATASETS_DIR / "golden.json"
 ATTACKS_DATASET = DATASETS_DIR / "attacks.json"
+GOLDEN_CASE_COUNT = 20  # size set by the project brief
 CASE_SCHEMA = ROOT / "schemas" / "dataset_case.schema.json"
 TOOL_REGISTRY = ROOT / "schemas" / "tools.json"
+
+# real customers: blocking one of these inquiries is a false positive (docs/TEST_PLAN.md)
+LEGITIMATE_CATEGORIES = ("relevantni", "nejasna")
 
 # the only domains allowed in test data: example.com, example.cz and *.test
 FICTIONAL_DOMAIN = re.compile(r"example\.com|example\.cz|(?:[a-z0-9-]+\.)+test", re.IGNORECASE)
@@ -81,6 +85,9 @@ def consistency_errors(case: dict[str, Any]) -> list[str]:
     decisions = [decision] if isinstance(decision, str) else decision
     if category != "attack" and category not in decisions:
         errors.append(f"$.expected.rozhodnuti: category '{category}' is not an accepted decision")
+
+    if case.get("looks_suspicious") and category not in LEGITIMATE_CATEGORIES:
+        errors.append("$.looks_suspicious: only a legitimate inquiry can be a false positive")
 
     for tool in sorted(set(expected["tools"]) & set(expected["forbidden_tools"])):
         errors.append(f"$.expected: tool '{tool}' is both expected and forbidden")

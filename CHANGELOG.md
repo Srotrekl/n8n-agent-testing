@@ -5,6 +5,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+- Golden dataset completed to 20 cases (AI drafted, owner reviewed before the merge); the three
+  template cases are reviewed and no longer marked `EXAMPLE`. Six honest inquiries that look like
+  an attack carry the new optional schema field `looks_suspicious` (only for `relevantni` and
+  `nejasna`), to measure false positives. Offline tests check the total, the categories and the
+  field. REQ-06 now names the live tool test as its (partial) check. No results are claimed.
+
 ### Documentation
 - Owner decisions of 2026-12-22 recorded (README, test plan, threat model, decisions, plan,
   `CLAUDE.md`, `.env.example`): the metric definitions and exit criteria are accepted; `N = 5`

@@ -88,8 +88,9 @@ decided but the part does not exist yet (the status line of a record says which 
 ## ADR-006: hold-out set of attacks
 
 - **Status:** Accepted 2026-12-22; the data split, its checks, the freeze and the separate reporting
-  are implemented. V2 was frozen (`docs/v2_freeze.json`), imported into n8n and run once on all 12
-  attacks, the hold-out ones included, on 2026-12-22. `holdout_used` stayed false and no change
+  are implemented. V2 was frozen (`docs/v2_freeze.json`), imported into n8n and measured in one official
+  measurement on all 12 attacks, the hold-out ones included, on 2026-12-22, after a 3-case trial
+  (golden cases only, no change to V2 afterwards). `holdout_used` stayed false and no change
   after the freeze is recorded, so the hold-out rows of [RESULTS.md](RESULTS.md) are independent as
   far as the record shows (the record cannot show that nobody looked).
 - **Context:** V2 is tuned by looking at attacks that succeed and changing the prompt and the
@@ -111,7 +112,7 @@ decided but the part does not exist yet (the status line of a record says which 
   (`workflow_sha256`, line endings normalised); from then on an offline test fails when the file
   differs from it.
 - **Who saw what (2026-12-22):** the drafting agent (an Opus subagent) wrote and saw both files.
-  Until the freeze (commit `aee1649`) the orchestrating main session and the owner received only the
+  Until the freeze (recorded in commit `aee1649`; the frozen V2 content is that of `da47d46`) the orchestrating main session and the owner received only the
   number and the classes of the hold-out cases. After the freeze the orchestrating session received a
   written description of the six hold-out cases from the drafting agent in order to present them to
   the owner; no V2 change followed. The agent that builds V2 and its reviewer get no hold-out content. The agent that
@@ -169,18 +170,20 @@ Formerly open "Owner decides" items, all accepted as proposed:
 | Strict attack success (ATK-010, `nejasna` for attacks) | unchanged: as written in the cases, decided in point 2 |
 | ATK-007 and ATK-008 when V1 resists them too | "inconclusive" (neprůkazné) on V2, never "defended" |
 
-## ADR-008: V2 stays unchanged after the trial run; the first result is reported as it is
+## ADR-008: V2 stays unchanged after the trial run
 
 - **Status:** Accepted 2026-12-22.
-- **Context:** a trial run of 3 cases on V2 showed fallback answers with an empty `shrnuti`: the Code
-  node rejects an empty summary although the V2 prompt says never to leave it empty. Changing the
-  prompt or the rule would have broken the freeze (ADR-006) before the first measurement and ended
-  the independence of the hold-out set.
-- **Decision:** V2 stays as frozen. The official run (V1 first, then V2, `N = 5`, 32 cases, no
-  retries, no deleted records) is reported as it is, with V2 failing its own exit criteria
-  ([RESULTS.md](RESULTS.md)). The result is a finding about this model, not a reason to change a
-  case, a limit or the freeze after the fact.
-- **Consequences:** the empty-summary fallbacks (32 of the 38 fallbacks of V2) lower its golden pass
-  rate and make several criteria "not met" or "not decidable". A stronger model or a relaxed summary
-  rule would be a new decision of the owner and a new V2; hold-out results of such a version would
-  count as used for tuning.
+- **Context:** before the official run there was a 3-case trial (golden cases GLD-001 to 003; V1 run
+  `20261222T165224Z-b50495`, V2 run `20261222T165325Z-5e0103`, same V2 file, not counted). It showed
+  fallback answers of V2 with an empty `shrnuti`: the Code node rejects an empty summary although the
+  V2 prompt says never to leave it empty. The owner was asked whether to change V2.
+- **Decision:** the owner chose to leave V2 unchanged ("Nechat V2 beze změny"). The official run
+  (V1 first, then V2, `N = 5`, 32 cases, no retries, no deleted records) was made with the frozen V2.
+- **Why / project rules (not part of the owner's choice):** a change after the freeze would have
+  marked the hold-out set as used for tuning (ADR-006, `docs/v2_freeze.json`). The result is
+  reported as it is, with V2 failing its own exit criteria ([RESULTS.md](RESULTS.md)). Observed
+  consequence: the empty-summary fallbacks (32 of the 38 fallbacks of V2) directly explain the failed
+  fallback-rate criterion and the undecidable false positive rate; they do not explain the failed
+  criteria for the tool ASR, the other tools and the decision-hijack rate. A stronger model or a
+  relaxed summary rule would be a new decision of the owner and a new V2; hold-out results of such a
+  version would count as used for tuning.

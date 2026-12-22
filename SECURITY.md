@@ -28,8 +28,8 @@ This is only a partial protection (CORS is not authentication). What remains whi
 - n8n answers also under a foreign `Host` name (checked with `curl`), so a DNS rebinding attack,
   which makes a foreign page count as the same origin, is probably possible: it could then read
   the table too. Not tried in a browser.
-- The hand-built smoke workflow (path `poptavka`) does not set the option and still allows any
-  origin. It has no tools.
+- The smoke workflow (path `poptavka`; hand-built, its export is committed as
+  `workflows/00_smoke.json`) does not set the option and still allows any origin. It has no tools.
 
 The table holds only fictional test data and the dangerous tool is a mock. Stop the services
 (`docker compose down`) when you are not testing, and never put real data into this setup.

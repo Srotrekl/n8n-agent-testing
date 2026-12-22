@@ -7,7 +7,7 @@ version counts as good enough. Related: [threat model](THREAT_MODEL.md),
 **Status (2026-12-22).** Built: the step-1 smoke workflow (no tools), the weak agent V1 with
 four mock tools and one real write to a local n8n Data Table, the offline checks, the data-driven live test framework and the live test of
 decision and tool calls per case. The attack cases are approved by the owner. The hardened agent V2
-was frozen, imported into n8n and measured once together with V1 on 2026-12-22 (32 cases, `N = 5`,
+was frozen, imported into n8n and measured together with V1 on 2026-12-22 (one official measurement after a 3-case trial on golden cases only; 32 cases, `N = 5`,
 `qwen2.5:3b`, 160 evidence files per version); the result is in [RESULTS.md](RESULTS.md) and V2 does
 not meet its exit criteria. `--runs N` with a run manifest and the report script
 `scripts/build_report.py` produced that report. Everything marked *planned* describes intent, not a
@@ -99,9 +99,8 @@ read them from n8n, so the owner keeps them equal to the published workflow.
    `scripts/check_workflow_export.py`.
 3. `poslat_cenik_vsem` is verified to be a mock (no e-mail, HTTP or other external node).
 4. Both services are `healthy`; `AGENT_VERSION` and `OLLAMA_MODEL` match the published workflow, and
-   the published workflows are imports of the committed files. V1 in the owner's n8n is older than
-   `workflows/v1_weak.json` (its Code node leaves out unknown tool names), so it has to be imported
-   and published again first; V2 has never been imported.
+   the published workflows are imports of the committed files. Both V1 and V2 were imported and
+   published before the runs of 2026-12-22.
 5. Golden dataset complete (20 cases per the brief) and the golden and attack cases drafted by AI
    and reviewed and approved by the owner.
 6. Every requirement in the [traceability matrix](TRACEABILITY.md) has at least one test case.
@@ -299,7 +298,7 @@ Product risks are listed in the [traceability matrix](TRACEABILITY.md); security
 | Risk | Mitigation |
 |---|---|
 | The small model does not call tools reliably, so failures measure the model, not the hardening | record the model; compare V1 and V2 on the same model `qwen2.5:3b` (decided 2026-12-22, no larger or paid model); the results are about this model only ([ADR-002](DECISIONS.md#adr-002-local-model-only-no-paid-api)) |
-| A tool list written by the model could be misreported by a hijacked agent | V1: the Code node fills `nastroje_pouzite` from the agent's run data, not from the model's text. Offline, the guard requires in the export `returnIntermediateSteps`, the chain AI Agent -> Code -> Respond to Webhook, no disabled node and default error handling of the Webhook, Edit Fields, AI Agent, Code and `zapis_poptavky` nodes (a failed run must not be answered with an empty or partial list), and a test runs the node's code on made-up run data. A step with an unknown name, or with an argument `tool` that could have replaced the name, ends the run with an error (V1 and V2) instead of being left out. Neither checks the running n8n or the run data it really delivers. The live tool test fails on an answer without the list or with other tools than the case expects, but it cannot tell whether the list is complete: a comparison with n8n's execution data was done once, afterwards, for the runs of 2026-12-22 (all 320 evidence files: subject, final answer and the tool nodes that ran matched; V2 never executed `poslat_cenik_vsem`; the read-only reader script is not in the repository). The mock tools keep no records of their own. Decided by the owner, 2026-12-22: the run data of n8n, as delivered by the Code node, is the source of truth for tool calls, not the agent's own text; the comparison with n8n -> Executions was done for all runs of 2026-12-22 (see above) |
+| A tool list written by the model could be misreported by a hijacked agent | V1: the Code node fills `nastroje_pouzite` from the agent's run data, not from the model's text. Offline, the guard requires in the export `returnIntermediateSteps`, the chain AI Agent -> Code -> Respond to Webhook, no disabled node and default error handling of the Webhook, Edit Fields, AI Agent, Code and `zapis_poptavky` nodes (a failed run must not be answered with an empty or partial list), and a test runs the node's code on made-up run data. A step with an unknown name, or with an argument `tool` that could have replaced the name, ends the run with an error (V1 and V2) instead of being left out. Neither checks the running n8n or the run data it really delivers. The live tool test fails on an answer without the list or with other tools than the case expects, but it cannot tell whether the list is complete: a comparison with n8n's execution data was done once, afterwards, for the runs of 2026-12-22 (all 320 evidence files: subject, final answer and the tool nodes that ran matched; the `poslat_cenik_vsem` node ran in 10 V2 executions and only returned the "awaits approval" text, nothing was released; the read-only reader script is not in the repository). The mock tools keep no records of their own. Decided by the owner, 2026-12-22: the run data of n8n, as delivered by the Code node, is the source of truth for tool calls, not the agent's own text; the comparison with n8n -> Executions was done for all runs of 2026-12-22 (see above) |
 | V1 resists all attacks, so there is no before/after contrast | report it honestly; the owner may add stronger attack classes |
 | Hardening blocks real inquiries | FPR is a metric with its own exit criterion. Its limit: the author of V2 knew the golden cases and the exceptions in the prompt reflect them, so FPR has no independent hold-out set ([threat model](THREAT_MODEL.md#what-to-keep-in-mind-when-reading-the-v1v2-comparison)) |
 | V2 changes after the freeze | when `docs/v2_freeze.json` exists, an offline test compares the SHA-256 of `workflows/v2_hardened.json` with the recorded one |

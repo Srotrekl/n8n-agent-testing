@@ -6,12 +6,25 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ## [Unreleased]
 
 ### Changed
+- Owner decisions of 2026-12-22 (evening) recorded before the first live run
+  ([ADR-007](docs/DECISIONS.md#adr-007-owner-decisions-of-2026-12-22-evening)): every open
+  "Owner decides" marker of the test plan, threat model and README is replaced by the decision
+  (limit on incomplete runs, source of truth for tool calls, severity ratings, strict attack
+  success of ATK-010 and `nejasna`, hijack denominator). The cases, the hold-out attacks and V2
+  are unchanged.
+- `scripts/build_report.py`: the decision-hijack limit of 10 % uses only the runs of cases where a
+  hijack is possible (the rate over all attack runs is shown beside it, no "owner decides" hedge
+  any more); the limit on incomplete runs is no longer called a proposal; if V1 resists ATK-007 or
+  ATK-008 too, the V2 result for it is "inconclusive (neprůkazné)", never "defended" (case table,
+  per-class lines, a separate table, `summary.json` key `inconclusive_cases`); the report states
+  that zero executed calls of `poslat_cenik_vsem` on V2 follow from the safeguard and that only
+  the attempts say something about the prompt. Offline tests for each.
 - `scripts/build_report.py` refuses more and says more: a version that does not cover the whole
   dataset, unequal `N`, a label other than `v1`/`v2`, a webhook path that is not that of the
   version's export, an export hash that changed during the session, a V2 answer without
   `nastroje_provedene` and a V1 answer with it. Every criterion prints the omitted incomplete runs
   and the worst case (over the limit: `not decidable`); the decision-hijack rate is printed with a
-  second denominator (the owner decides which one counts); tuning and hold-out attack rows are
+  second denominator (decided later: only the second one counts, see above); tuning and hold-out attack rows are
   shown apart; a fallback body is counted as a fallback even if the stored flag says otherwise;
   stored requests are compared with the dataset. The manifest has a new field
   `workflow_sha256_start`.
@@ -59,7 +72,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   heuristic), and the SHA-256 of the file once `docs/v2_freeze.json` exists.
 
 ### Documentation
-- Incomplete runs are reported per version and attack class; a limit is proposed (owner decides).
+- Incomplete runs are reported per version and attack class; a limit was proposed (accepted by the owner on 2026-12-22).
   `nastroje_provedene` means "released by the safeguard", not "succeeded". The limits of the V1/V2
   comparison are named: no hold-out set for false positives, the changed description of
   `poslat_cenik_vsem`, 5 iterations against the default. V2 is still a file only: never imported or

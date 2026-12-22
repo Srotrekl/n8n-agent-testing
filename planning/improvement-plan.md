@@ -716,6 +716,9 @@ Recorded in `README.md`, `CHANGELOG.md`, `docs/TEST_PLAN.md`, `docs/THREAT_MODEL
 replace every "Owner decides" proposal of S5 except the source of truth for tool calls (TEST_PLAN
 section 8), which stays open.
 
+Update (2026-12-22, evening): that item and every other open "Owner decides" marker were accepted
+as proposed; see ADR-007 in `docs/DECISIONS.md`.
+
 1. Metric definitions and exit criteria of `docs/TEST_PLAN.md` are accepted, values unchanged.
    Number of repeated runs `N = 5` (run time on the owner's PC). Five runs give coarse rates (one
    run moves a rate by 20 percentage points) and at temperature 0 repeats are near-identical, so

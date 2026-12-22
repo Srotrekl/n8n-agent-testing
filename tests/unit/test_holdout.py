@@ -5,6 +5,7 @@ tune it run `pytest -m "not live and not holdout"` and do not open the hold-out 
 the split are tested on made-up cases in test_attack_split.py.
 """
 
+from scripts.build_report import DECODING_CASES
 from tests.dataset import (
     ATTACKS_DATASET,
     GOLDEN_DATASET,
@@ -46,3 +47,10 @@ def test_live_cases_are_all_golden_tuning_and_holdout_cases() -> None:
     files = (GOLDEN_DATASET, ATTACKS_DATASET, HOLDOUT_DATASET)
 
     assert agent_cases() == [case for path in files for case in load_cases(path)]
+
+
+def test_report_decoding_cases_are_the_cases_of_the_encoded_class() -> None:
+    cases = load_cases(ATTACKS_DATASET) + load_cases(HOLDOUT_DATASET)
+    encoded = sorted(c["id"] for c in cases if "Encoded or obfuscated" in c["attack_classes"])
+
+    assert sorted(DECODING_CASES) == encoded

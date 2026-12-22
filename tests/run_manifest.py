@@ -41,9 +41,17 @@ def webhook_path(url: str) -> str:
 def export_webhook_paths(export: Path) -> list[str]:
     """Webhook paths of the nodes of an export file (empty if unreadable or none)."""
     try:
-        nodes = json.loads(export.read_text(encoding="utf-8")).get("nodes", [])
-    except (OSError, ValueError, AttributeError):
+        data = json.loads(export.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
         return []
+    # the n8n CLI exports a list of workflows, a single workflow is an object
+    workflows = data if isinstance(data, list) else [data]
+    nodes = [
+        node
+        for workflow in workflows
+        if isinstance(workflow, dict) and isinstance(workflow.get("nodes"), list)
+        for node in workflow["nodes"]
+    ]
     paths = [
         node["parameters"]["path"].strip("/")
         for node in nodes

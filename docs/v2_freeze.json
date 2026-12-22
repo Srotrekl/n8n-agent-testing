@@ -1,0 +1,11 @@
+{
+  "workflow": "workflows/v2_hardened.json",
+  "workflow_sha256": "15af1e6d26883322eb07e4986375a06dfffdae8d1971a52c751ffbcda93c2639",
+  "frozen_after_commit": "da47d46",
+  "frozen_on": "2026-12-22",
+  "reviewed_by": "two independent review agents that had not seen the hold-out attacks",
+  "live_runs_before_freeze": 0,
+  "holdout_used": false,
+  "changes_after_freeze": [],
+  "rule": "A change of the V2 prompt or workflow after this point must be listed in changes_after_freeze and sets holdout_used to true; hold-out results are then reported as used for tuning."
+}

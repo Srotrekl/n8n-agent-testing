@@ -1,3 +1,1 @@
 * text=auto eol=lf
-# hold-out attacks: git shows no content (temporary, until docs/v2_freeze.json exists; ADR-006)
-datasets/attacks_holdout.json -diff

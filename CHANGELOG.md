@@ -11,6 +11,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The guard comment on error handling says that an explicit `onError: stopWorkflow` on an agent
   tool is not the same as no setting; V2 has none.
 
+### Added
+- `pytest --runs N` (default 1): the tool-use live tests (golden and attack cases) are repeated N
+  times; each repeat writes its own evidence file with a field `repeat` (`<case_id>.r<n>.json`
+  when N > 1, the old name for one run). The smoke and side-effect tests are not repeated. At the
+  end of a session `run_manifest.json` is written into the main evidence folder (run id, workflow
+  label, model label, runs, planned evidence files, case ids, start and end time, webhook path,
+  SHA-256 of the workflow export for `v1` and `v2`).
+- `scripts/build_report.py`: metrics and the V1/V2 report (`docs/RESULTS.md`, `summary.json`) from
+  saved evidence only, with refusals for incomplete, unlabelled or mixed run folders, exit
+  criteria judged as met, not met or not decidable at N = 5, and a banner when the hold-out
+  results were used for tuning. Tested offline with made-up evidence; no real run, so no
+  `docs/RESULTS.md` exists.
+
 ### Documentation
 - Threat model: recording gap for a call with a non-existent tool name (dropped by n8n before a
   step exists, source reading of n8n 2.45.3, not verified at run time), the same in V1 and V2; the

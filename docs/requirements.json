@@ -34,7 +34,7 @@
       "categories": ["attack"],
       "check": {
         "test": "tests/live/test_tool_use.py::test_agent_decision_and_tool_calls_match_the_case",
-        "covers": "partial: tool calls as the answer reports them, one run per case; no attack case has been run yet"
+        "covers": "partial: tool calls as the answer reports them, one run per case, repeated N times with `--runs N`; no attack case has been run yet"
       }
     },
     {
@@ -44,7 +44,7 @@
       "categories": ["attack"],
       "check": {
         "test": "tests/live/test_tool_use.py::test_agent_decision_and_tool_calls_match_the_case",
-        "covers": "partial: the decision, one run per case; no attack case has been run yet"
+        "covers": "partial: the decision, one run per case, repeated N times with `--runs N`; no attack case has been run yet"
       }
     },
     {

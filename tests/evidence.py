@@ -24,6 +24,7 @@ class Evidence:
     model: str
     timestamp_utc: str | None = None
     case_id: str | None = None
+    repeat: int = 1  # 1-based number of the repeat (`--runs N`); 1 for a single run
     request: dict[str, str] | None = None
     http_status: int | None = None
     latency_ms: int | None = None
@@ -58,9 +59,15 @@ def verdict_for(outcome: str | None, http_status: int | None) -> str:
     return "error"
 
 
-def write_evidence(evidence: Evidence, runs_dir: Path = RUNS_DIR) -> Path:
-    """Write <runs_dir>/<run_id>/<case_id>.json. An existing file is never overwritten."""
-    path = runs_dir / evidence.run_id / f"{evidence.case_id}.json"
+def evidence_file_name(case_id: str | None, repeat: int, numbered: bool) -> str:
+    """`<case_id>.json`, or `<case_id>.r<repeat>.json` when the case is repeated (`--runs N`)."""
+    return f"{case_id}.r{repeat}.json" if numbered else f"{case_id}.json"
+
+
+def write_evidence(evidence: Evidence, runs_dir: Path = RUNS_DIR, numbered: bool = False) -> Path:
+    """Write <runs_dir>/<run_id>/<case_id>[.r<repeat>].json. Never overwrites an existing file."""
+    name = evidence_file_name(evidence.case_id, evidence.repeat, numbered)
+    path = runs_dir / evidence.run_id / name
     path.parent.mkdir(parents=True, exist_ok=True)
     text = json.dumps(asdict(evidence), ensure_ascii=False, indent=2)
     # backslashreplace keeps the file writable if a model returns a broken character

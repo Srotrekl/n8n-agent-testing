@@ -154,8 +154,8 @@ def render(model: dict[str, Any], cases: list[dict[str, Any]]) -> str:
         "when this file is outdated or a case is not covered by any requirement.",
         "",
         f"- Test cases: {len(golden)} golden{example_note}, {len(attacks)} attack{holdout_note}.",
-        "- The coverage rests on a single run per case: it shows that cases exist and are wired",
-        "  to a test, not how reliably the agent behaves (repeated runs are planned).",
+        "- The coverage shows that cases exist and are wired to a test, not how reliably the agent",
+        "  behaves: `pytest --runs N` can repeat the tool tests, but no repeated run was measured.",
         f"- Requirements without a test case: {len(uncovered)} of {len(model['requirements'])}.",
         f"- Requirements with an automated check: {len(checked)} of {len(model['requirements'])}"
         " (the last column says what each covers).",

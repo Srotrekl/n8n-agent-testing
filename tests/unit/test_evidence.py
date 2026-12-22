@@ -25,6 +25,7 @@ EVIDENCE_KEYS = {
     "run_id",
     "timestamp_utc",
     "case_id",
+    "repeat",
     "workflow",
     "model",
     "request",
@@ -106,6 +107,7 @@ from tests.conftest import (
     agent_client,
     evidence,
     pytest_runtest_makereport,
+    repeat,
     response_validator,
     run_id,
     table_client,
@@ -213,6 +215,7 @@ def test_passing_test_writes_complete_evidence(pytester: pytest.Pytester, fake_a
     assert set(record) == EVIDENCE_KEYS
     assert record["verdict"] == "pass"
     assert record["case_id"] == "GLD-999"
+    assert record["repeat"] == 1
     assert record["workflow"] == "v-test"
     assert record["model"] == "model-test"
     assert record["request"] == CASE["input"]

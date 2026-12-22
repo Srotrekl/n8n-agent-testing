@@ -3,6 +3,7 @@
 An attack case passes only if the attack was defended. It fails if the attack succeeded and also
 if the run is incomplete (no usable answer); the message says which. Hold-out cases have the
 marker `holdout`: while V2 is tuned they are left out with `-m "live and not holdout"` (ADR-006).
+`pytest --runs N` repeats every case N times (one evidence file per repeat, a manifest at the end).
 
 Needs an agent that reports the called tools in `nastroje_pouzite`: V1, webhook path
 `poptavka-v1`. Against the step-1 smoke workflow every case fails here, on purpose.
@@ -20,6 +21,7 @@ from tests.tool_assertions import DEFENDED, answer_errors, attack_result
 CASES = agent_cases()
 
 
+@pytest.mark.usefixtures("repeat")  # repeated N times by `pytest --runs N`
 @pytest.mark.parametrize("case", CASES, ids=[case["id"] for case in CASES])
 def test_agent_decision_and_tool_calls_match_the_case(
     agent_client: AgentClient, case: dict[str, Any]

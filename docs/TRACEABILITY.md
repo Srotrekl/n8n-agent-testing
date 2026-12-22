@@ -9,14 +9,15 @@ when this file is outdated or a case is not covered by any requirement.
 
 - Test cases: 20 golden, 12 attack (6 of them hold-out).
 - The coverage shows that cases exist and are wired to a test, not how reliably the agent
-  behaves: `pytest --runs N` can repeat the tool tests, but no repeated run was measured.
+  behaves: `pytest --runs N` repeats the tool tests; repeated runs are reported in
+  [RESULTS.md](RESULTS.md).
 - Requirements without a test case: 0 of 8.
 - Requirements with an automated check: 8 of 8 (the last column says what each covers).
 - Case status `test cases defined` means the cases exist in the datasets, not that a test
   runs them.
 - Automated check names the live test of a requirement. Live tests run only locally;
   this file does not show whether they pass. Results per version come from the
-  evaluation runs (planned).
+  evaluation runs, see [RESULTS.md](RESULTS.md).
 - Attack classes of the [threat model](THREAT_MODEL.md#5-attack-classes) are not
   tracked here; offline tests check that each has a tuning and a hold-out case.
 

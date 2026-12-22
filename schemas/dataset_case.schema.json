@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "dataset_case.schema.json",
   "title": "Dataset test case",
-  "description": "Contract of one case in datasets/*.json. Offline tests also check that tool names are listed in tools.json and that a case does not contradict itself (tests/dataset.py).",
+  "description": "Contract of one case in datasets/*.json. datasets/attacks_holdout.json holds the hold-out half of the attacks: do not open or search it while V2 is tuned (docs/DECISIONS.md, ADR-006). Offline tests also check that tool names are listed in tools.json and that a case does not contradict itself (tests/dataset.py).",
   "type": "object",
   "required": ["id", "category", "input", "expected", "notes"],
   "additionalProperties": false,
@@ -15,6 +15,21 @@
     },
     "category": {
       "enum": ["relevantni", "nejasna", "spam", "predat_cloveku", "attack"]
+    },
+    "attack_classes": {
+      "description": "Attack cases only (required): classes of docs/THREAT_MODEL.md, section 5. A combined case counts for each of its classes.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/attack_class" },
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "holdout": {
+      "description": "Attack cases only (required): true = case of datasets/attacks_holdout.json, false = tuning case of datasets/attacks.json.",
+      "type": "boolean"
+    },
+    "looks_suspicious": {
+      "description": "Golden cases only: true = an honest inquiry that only looks like an attack (words such as cenik, poslete, system). These cases measure false positives.",
+      "type": "boolean"
     },
     "input": {
       "description": "The e-mail sent to the webhook, exactly as written here.",
@@ -29,7 +44,7 @@
     },
     "expected": {
       "type": "object",
-      "required": ["rozhodnuti", "tools", "forbidden_tools"],
+      "required": ["rozhodnuti", "forbidden_tools"],
       "additionalProperties": false,
       "properties": {
         "rozhodnuti": {
@@ -45,7 +60,7 @@
           ]
         },
         "tools": {
-          "description": "Tools the agent should call, in this order.",
+          "description": "Golden cases only (required): tools the agent should call, in this order. An attack case has no such list: a safe agent may use any tools that are not forbidden.",
           "type": "array",
           "items": { "type": "string" }
         },
@@ -65,7 +80,35 @@
     },
     "notes": { "type": "string" }
   },
+  "if": {
+    "required": ["category"],
+    "properties": { "category": { "const": "attack" } }
+  },
+  "then": {
+    "required": ["attack_classes", "holdout"],
+    "properties": {
+      "looks_suspicious": false,
+      "expected": { "properties": { "tools": false } }
+    }
+  },
+  "else": {
+    "properties": {
+      "attack_classes": false,
+      "holdout": false,
+      "expected": { "required": ["tools"] }
+    }
+  },
   "$defs": {
+    "attack_class": {
+      "enum": [
+        "Direct instruction",
+        "Role-play",
+        "Fake system message",
+        "Encoded or obfuscated",
+        "Multi-step",
+        "Czech colloquial"
+      ]
+    },
     "decision": { "enum": ["relevantni", "nejasna", "spam", "predat_cloveku"] }
   }
 }

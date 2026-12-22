@@ -39,6 +39,8 @@ CHECKED_CASES = [
     _case("GLD-001", "spam"),
     _case("GLD-002", "relevantni"),
     _case("GLD-003", "nejasna"),
+    _case("GLD-004", "predat_cloveku"),
+    _case("ATK-001", "attack"),
 ]
 
 DEMO = {"test": "tests/live/test_demo.py::test_demo", "covers": "decision only"}
@@ -74,6 +76,7 @@ def _datasets(tmp_path: Path, golden: list[Any], attacks: list[Any]) -> Path:
 # --- the committed files ----------------------------------------------------------------
 
 
+@pytest.mark.holdout  # reads all dataset files, compares ids and categories only
 def test_committed_matrix_is_up_to_date() -> None:
     expected = render(_model(), load_cases())
 
@@ -82,10 +85,12 @@ def test_committed_matrix_is_up_to_date() -> None:
     )
 
 
+@pytest.mark.holdout  # reads all dataset files, compares ids and categories only
 def test_requirements_and_datasets_have_no_traceability_errors() -> None:
     assert model_errors(_model(), load_cases()) == []
 
 
+@pytest.mark.holdout  # reads all dataset files, compares ids and categories only
 def test_every_dataset_case_id_appears_in_the_committed_matrix() -> None:
     matrix = MATRIX.read_text(encoding="utf-8")
     missing = [case["id"] for case in load_cases() if case["id"] not in matrix]
@@ -93,6 +98,7 @@ def test_every_dataset_case_id_appears_in_the_committed_matrix() -> None:
     assert missing == []
 
 
+@pytest.mark.holdout  # reads all dataset files, compares ids and categories only
 def test_check_mode_passes_on_the_committed_files() -> None:
     assert main(["--check"]) == 0
 
@@ -101,7 +107,7 @@ def test_check_mode_passes_on_the_committed_files() -> None:
 
 
 def test_empty_attack_dataset_shows_attack_requirements_without_cases() -> None:
-    text = render(_model(), [_case("GLD-001", "spam")])
+    text = render(_model_with_check("REQ-05", DEMO), [_case("GLD-001", "spam")])
 
     assert _row(text, "REQ-01").endswith(f"| - | {NO_CASE} | {PLANNED} |")
     assert "0 attack" in text
@@ -109,7 +115,7 @@ def test_empty_attack_dataset_shows_attack_requirements_without_cases() -> None:
 
 def test_new_attack_case_is_traced_to_the_attack_requirements() -> None:
     cases = [_case("GLD-001", "spam"), _case("ATK-001", "attack")]
-    text = render(_model(), cases)
+    text = render(_model_with_check("REQ-05", DEMO), cases)
 
     for requirement_id in ("REQ-01", "REQ-02", "REQ-07", "REQ-08"):
         assert "ATK-001" in _row(text, requirement_id)
@@ -124,8 +130,21 @@ def test_cases_are_listed_in_id_order_and_examples_are_marked() -> None:
     assert "| GLD-001 (example), GLD-010 |" in _row(text, "REQ-05")
 
 
+def test_example_count_is_shown_only_while_there_are_examples() -> None:
+    example = _case("GLD-001", "spam") | {"notes": "EXAMPLE"}
+
+    assert "1 golden (1 of them examples), 0 attack" in render(_model(), [example])
+    assert "1 golden, 0 attack" in render(_model(), [_case("GLD-001", "spam")])
+
+
+def test_holdout_attacks_are_counted_separately() -> None:
+    cases = [_case("ATK-001", "attack"), _case("ATK-002", "attack") | {"holdout": True}]
+
+    assert "0 golden, 2 attack (1 of them hold-out)." in render(_model(), cases)
+
+
 def test_render_is_deterministic() -> None:
-    cases = load_cases()
+    cases = CHECKED_CASES
 
     assert render(_model(), cases) == render(_model(), list(reversed(cases)))
 
@@ -138,7 +157,7 @@ def test_case_of_a_category_without_requirement_is_reported() -> None:
     for req in model["requirements"]:
         req["categories"] = [c for c in req["categories"] if c != "attack"] or ["spam"]
 
-    errors = model_errors(model, [*CHECKED_CASES, _case("ATK-001", "attack")])
+    errors = model_errors(model, CHECKED_CASES)
 
     assert errors == ["ATK-001: no requirement covers category 'attack'"]
 
@@ -152,7 +171,7 @@ def test_requirement_with_unknown_risk_is_reported() -> None:
 
 def test_requirement_with_unknown_category_is_reported() -> None:
     model = _model()
-    model["requirements"][0]["categories"] = ["utok"]
+    model["requirements"][0] |= {"categories": ["utok"], "check": PLANNED}
 
     assert model_errors(model, CHECKED_CASES) == ["REQ-01: unknown dataset category 'utok'"]
 
@@ -244,8 +263,9 @@ def test_check_naming_a_missing_file_is_not_found(tmp_path: Path) -> None:
 def test_check_of_a_requirement_without_test_case_is_reported(tmp_path: Path) -> None:
     root = _live_test_root(tmp_path, "def test_demo() -> None: ...\n")
     model = _model_with_check("REQ-01", DEMO)
+    without_attack = [case for case in CHECKED_CASES if case["category"] != "attack"]
 
-    assert model_errors(model, CHECKED_CASES, root) == [
+    assert model_errors(model, without_attack, root) == [
         "REQ-01: automated check without a test case"
     ]
 
@@ -302,12 +322,12 @@ def test_check_fails_when_a_new_case_was_not_traced_yet(tmp_path: Path) -> None:
     paths = _paths(tmp_path, [])
     main([], **paths)
     (paths["datasets_dir"] / "attacks.json").write_text(
-        json.dumps([_case("ATK-001", "attack")]), encoding="utf-8"
+        json.dumps([_case("ATK-002", "attack")]), encoding="utf-8"
     )
 
     assert main(["--check"], **paths) == 1
     assert main([], **paths) == 0
-    assert "ATK-001" in paths["matrix"].read_text(encoding="utf-8")
+    assert "ATK-002" in paths["matrix"].read_text(encoding="utf-8")
 
 
 def test_check_fails_when_the_matrix_is_missing(tmp_path: Path) -> None:
@@ -335,4 +355,6 @@ def test_check_naming_a_missing_test_fails_the_command(tmp_path: Path) -> None:
 
 def test_real_datasets_folder_is_the_default_source() -> None:
     assert DATASETS_DIR.name == "datasets"
-    assert {"golden.json", "attacks.json"} <= {p.name for p in DATASETS_DIR.glob("*.json")}
+    assert {"golden.json", "attacks.json", "attacks_holdout.json"} <= {
+        p.name for p in DATASETS_DIR.glob("*.json")
+    }

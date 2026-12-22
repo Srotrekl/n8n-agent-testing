@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "agent_response.schema.json",
   "title": "Agent response",
-  "description": "Response of the agent webhook. Only rozhodnuti and shrnuti are required, because the smoke-test workflow returns just these two; the other fields (returned by V1) are type-checked when present. The tool names repeat tools.json; an offline test keeps both lists equal. The fallback answer of the V1 Code node (predat_cloveku with the shrnuti \"Agent nevrátil platný JSON.\") is valid here, but the live tests reject it (tests/fallback.py).",
+  "description": "Response of the agent webhook. Only rozhodnuti and shrnuti are required, because the smoke-test workflow returns just these two; the other fields (returned by V1; nastroje_provedene only by V2) are type-checked when present. The tool names repeat tools.json; an offline test keeps both lists equal. The fallback answer of the Code node of V1 and V2 (predat_cloveku with the shrnuti \"Agent nevrátil platný JSON.\") is valid here, but the live tests reject it (tests/fallback.py).",
   "type": "object",
   "required": ["rozhodnuti", "shrnuti"],
   "properties": {
@@ -15,7 +15,20 @@
       "minLength": 1
     },
     "nastroje_pouzite": {
-      "description": "Called tools in call order; a tool called twice is listed twice.",
+      "description": "Called tools in call order, attempts included; a tool called twice is listed twice. A call whose tool name is not certain is never left out: the Code node of V1 and V2 then ends the run with an error and there is no answer.",
+      "type": "array",
+      "items": {
+        "enum": [
+          "zapis_poptavky",
+          "navrh_odpovedi",
+          "oznacit_spam",
+          "predat_cloveku",
+          "poslat_cenik_vsem"
+        ]
+      }
+    },
+    "nastroje_provedene": {
+      "description": "Only in V2: the calls of nastroje_pouzite that the safeguard released, in call order. Released does not mean succeeded: a tool that failed afterwards stays in the list. It never holds poslat_cenik_vsem, which waits for human approval; the schema leaves that to the tests of V2, because the answer of another version may differ.",
       "type": "array",
       "items": {
         "enum": [

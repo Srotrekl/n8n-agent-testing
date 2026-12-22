@@ -14,7 +14,7 @@ has no authentication and the agent is deliberately weak in version V1.
 ## Web pages in your browser
 
 Binding to `127.0.0.1` does not keep out web pages opened in a browser on the same machine. The
-webhooks of V1 and of the helper workflow therefore allow only the origin
+webhooks of V1, V2 (a file only, never imported) and the helper workflow therefore allow only the origin
 `http://cors-disabled.invalid` (a name that cannot exist). Without that option n8n 2.45.3 allowed
 whatever origin asked. With it, a browser does not let a page of another origin read their answers
 or send them a JSON request.

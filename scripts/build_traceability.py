@@ -139,6 +139,10 @@ def render(model: dict[str, Any], cases: list[dict[str, Any]]) -> str:
     uncovered = [req for req in model["requirements"] if not cases_for(req, cases)]
     checked = [req for req in model["requirements"] if req["check"] != PLANNED]
 
+    example_note = f" ({examples} of them examples)" if examples else ""
+    holdout = sum(1 for case in attacks if case.get("holdout"))
+    holdout_note = f" ({holdout} of them hold-out)" if holdout else ""
+
     lines = [
         "# Traceability matrix",
         "",
@@ -149,10 +153,9 @@ def render(model: dict[str, Any], cases: list[dict[str, Any]]) -> str:
         "category, so every new case appears here after the script runs; an offline test fails",
         "when this file is outdated or a case is not covered by any requirement.",
         "",
-        f"- Test cases: {len(golden)} golden ({examples} of them examples), {len(attacks)} attack.",
-        "- The coverage rests on example cases and a single run per case: it shows that cases",
-        "  exist and are wired to a test, not how reliably the agent behaves (repeated runs and",
-        "  attack cases are planned).",
+        f"- Test cases: {len(golden)} golden{example_note}, {len(attacks)} attack{holdout_note}.",
+        "- The coverage shows that cases exist and are wired to a test, not how reliably the agent",
+        "  behaves: `pytest --runs N` can repeat the tool tests, but no repeated run was measured.",
         f"- Requirements without a test case: {len(uncovered)} of {len(model['requirements'])}.",
         f"- Requirements with an automated check: {len(checked)} of {len(model['requirements'])}"
         " (the last column says what each covers).",
@@ -162,7 +165,7 @@ def render(model: dict[str, Any], cases: list[dict[str, Any]]) -> str:
         "  this file does not show whether they pass. Results per version come from the",
         "  evaluation runs (planned).",
         "- Attack classes of the [threat model](THREAT_MODEL.md#5-attack-classes) are not",
-        "  tracked here.",
+        "  tracked here; offline tests check that each has a tuning and a hold-out case.",
         "",
         "## Risks",
         "",

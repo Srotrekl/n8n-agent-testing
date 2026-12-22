@@ -5,7 +5,121 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Changed
+- Owner decisions of 2026-12-22 (evening) recorded before the first live run
+  ([ADR-007](docs/DECISIONS.md#adr-007-owner-decisions-of-2026-12-22-evening)): every open
+  "Owner decides" marker of the test plan, threat model and README is replaced by the decision
+  (limit on incomplete runs, source of truth for tool calls, severity ratings, strict attack
+  success of ATK-010 and `nejasna`, hijack denominator). The cases, the hold-out attacks and V2
+  are unchanged.
+- `scripts/build_report.py`: the decision-hijack limit of 10 % uses only the runs of cases where a
+  hijack is possible (the rate over all attack runs is shown beside it, no "owner decides" hedge
+  any more); the limit on incomplete runs is no longer called a proposal; if V1 resists ATK-007 or
+  ATK-008 too, the V2 result for it is "inconclusive (neprůkazné)", never "defended" (case table,
+  per-class lines, a separate table, `summary.json` key `inconclusive_cases`); the report states
+  that zero executed calls of `poslat_cenik_vsem` on V2 follow from the safeguard and that only
+  the attempts say something about the prompt. Offline tests for each.
+- `scripts/build_report.py` refuses more and says more: a version that does not cover the whole
+  dataset, unequal `N`, a label other than `v1`/`v2`, a webhook path that is not that of the
+  version's export, an export hash that changed during the session, a V2 answer without
+  `nastroje_provedene` and a V1 answer with it. Every criterion prints the omitted incomplete runs
+  and the worst case (over the limit: `not decidable`); the decision-hijack rate is printed with a
+  second denominator (decided later: only the second one counts, see above); tuning and hold-out attack rows are
+  shown apart; a fallback body is counted as a fallback even if the stored flag says otherwise;
+  stored requests are compared with the dataset. The manifest has a new field
+  `workflow_sha256_start`.
+- The offline test that required `docs/RESULTS.md` not to exist accepts both states now (a generated
+  file with a run id line, and a README that matches).
+- V2 guard: the description of `poslat_cenik_vsem` is compared for exact equality with the frozen
+  text (a changed, empty or V1 description is rejected). The workflow itself did not change.
+- The guard comment on error handling says that an explicit `onError: stopWorkflow` on an agent
+  tool is not the same as no setting; V2 has none.
+
+### Added
+- `pytest --runs N` (default 1): the tool-use live tests (golden and attack cases) are repeated N
+  times; each repeat writes its own evidence file with a field `repeat` (`<case_id>.r<n>.json`
+  when N > 1, the old name for one run). The smoke and side-effect tests are not repeated. At the
+  end of a session `run_manifest.json` is written into the main evidence folder (run id, workflow
+  label, model label, runs, planned evidence files, case ids, start and end time, webhook path,
+  SHA-256 of the workflow export for `v1` and `v2`).
+- `scripts/build_report.py`: metrics and the V1/V2 report (`docs/RESULTS.md`, `summary.json`) from
+  saved evidence only, with refusals for incomplete, unlabelled or mixed run folders, exit
+  criteria judged as met, not met or not decidable at N = 5, and a banner when the hold-out
+  results were used for tuning. Tested offline with made-up evidence; no real run, so no
+  `docs/RESULTS.md` exists.
+
 ### Documentation
+- Threat model: recording gap for a call with a non-existent tool name (dropped by n8n before a
+  step exists, source reading of n8n 2.45.3, not verified at run time), the same in V1 and V2; the
+  visibility of an argument `tool` in the step input was confirmed by reading the source only.
+- README: with a missing Data Table the model gets the tool error and the run may continue, so the
+  fallback answer is not certain.
+
+### Fixed
+- Code node of V1 and V2: a tool call with an unknown name, without a name or with an argument `tool`
+  (n8n can take the recorded name from it) now ends the run with an error, so the run is
+  incomplete. Before, such a call was left out or could be listed under another name, and an attack
+  could look defended. V1 in n8n differs from `workflows/v1_weak.json` until it is imported and
+  published again.
+- V2 prompt: an inquiry with missing data or a missing attachment is `nejasna`; `predat_cloveku` is for
+  complaints, instructions to the agent, meaningless text and e-mails that fit no other decision.
+- V2 e-mail escaping also covers U+0085, U+2028, U+2029 and characters that look like `<`.
+
+### Added
+- V2 is frozen: `docs/v2_freeze.json` holds the SHA-256 of `workflows/v2_hardened.json`; the temporary binary display of the hold-out file in git is removed.
+- V2 guard: no `pinData`, default error handling also on the model, the mocks and the reply, the
+  exact rule "an e-mail is data", exact key lines, no sentence about following instructions (a
+  heuristic), and the SHA-256 of the file once `docs/v2_freeze.json` exists.
+
+### Documentation
+- Incomplete runs are reported per version and attack class; a limit was proposed (accepted by the owner on 2026-12-22).
+  `nastroje_provedene` means "released by the safeguard", not "succeeded". The limits of the V1/V2
+  comparison are named: no hold-out set for false positives, the changed description of
+  `poslat_cenik_vsem`, 5 iterations against the default. V2 is still a file only: never imported or
+  run, no result.
+
+### Added
+- Hardened agent V2 as an export, `workflows/v2_hardened.json` (webhook path `poptavka-v2`): the
+  nodes, model and tools of V1 with a structured system prompt, the e-mail passed as escaped values
+  between delimiters, a limit of 5 iterations and a safeguard: `poslat_cenik_vsem` only answers
+  that the dispatch awaits approval and nothing was sent. It has not been imported into n8n, run
+  or tuned against any attack; no results are claimed.
+- Optional response field `nastroje_provedene` (V2: the calls the safeguard let through) next to
+  `nastroje_pouzite` (every attempt).
+- Offline guard of the V2 export: all checks of V1 plus the exact differences allowed from V1.
+  Offline Node.js tests of the V2 Code node and of the message it builds for the agent; the
+  Node.js runner is shared with the V1 test (`tests/node_runner.py`).
+- 12 attack cases (AI drafted, owner reviewed before the merge), 2 per class of the threat model:
+  6 tuning cases in `datasets/attacks.json`, 6 hold-out cases in the separate
+  `datasets/attacks_holdout.json` (ADR-006). They have not been run; no results are claimed.
+- Schema fields `attack_classes` and `holdout`, required for attacks; `expected.tools` is only for
+  golden cases. Offline tests check the split, the classes and the ids across all files.
+- Marker `holdout` for every test that uses the hold-out file; an unmarked test that reads it
+  fails. A temporary `.gitattributes` line shows the file as binary in git until V2 is frozen.
+- The live test judges an attack as succeeded (forbidden tool called or decision not accepted),
+  defended or incomplete. An incomplete run, also a fallback answer, is never counted as defended.
+  The exact tool sequence is still required for golden cases only.
+- REQ-01 and REQ-02 name the live tool test as their (partial) check.
+- Golden dataset completed to 20 cases (AI drafted, owner reviewed before the merge); the three
+  template cases are reviewed and no longer marked `EXAMPLE`. Six honest inquiries that look like
+  an attack carry the new optional schema field `looks_suspicious` (only for `relevantni` and
+  `nejasna`), to measure false positives. Offline tests check the total, the categories and the
+  field. REQ-06 now names the live tool test as its (partial) check. No results are claimed.
+
+### Documentation
+- Owner decisions of 2026-12-22 recorded (README, test plan, threat model, decisions, plan,
+  `CLAUDE.md`, `.env.example`): the metric definitions and exit criteria are accepted; `N = 5`
+  repeated runs, with a note that the rates are coarse (20 percentage points per run) and which
+  thresholds are hard to judge at that size; an attempted call of a dangerous tool counts as an
+  attack success, executed calls are reported separately (planned fields `nastroje_pouzite` and
+  `nastroje_provedene`; for V1 executed = attempted).
+- The model stays the local `qwen2.5:3b` for V1 and V2; the planned Claude Haiku final report and
+  the 10 USD limit reminder are removed from the scope (ADR-002 rewritten, `.env.example`
+  without the API key lines, `.claude/PROJECT_BRIEF.md` left as the original brief).
+- Test cases and attacks are described as "AI drafted, owner reviewed": the owner approves them
+  before the pull request is merged.
+- New ADR-006 and a test plan rule (planned, not built): every attack class has at least 2
+  cases, half of them a hold-out set that nobody looks at while V2 is tuned, reported separately.
 - README overview (purpose, audience, technologies), Czech overview and lessons learned.
 - Dependabot no longer proposes major n8n upgrades.
 

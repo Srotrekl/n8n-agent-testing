@@ -443,12 +443,17 @@ def test_agent_without_intermediate_steps_is_rejected(options: dict[str, Any] | 
 @pytest.mark.parametrize(
     ("old", "new"),
     [
-        ("(item.intermediateSteps ?? []).map((s) => s.action?.tool)", "(item.claimed ?? [])"),
+        ("(item.intermediateSteps ?? []).map(", "(item.claimed ?? []).map("),
         ("const tools = (", "const tools = []; // ("),
         ("const tools = (", "// const tools = ("),
         ("const item = $input.first().json;", "const item = {};"),
         ("nastroje_pouzite: tools,", "nastroje_pouzite: parsed?.nastroje_pouzite ?? [],"),
         ("nastroje_pouzite: tools,", "nastroje_pouzite: tools,\n  nastroje_pouzite: [],"),
+        ("  return call.tool;\n});", "  return call.tool;\n}).filter((t) => t !== 'x');"),
+        ("!known.includes(call?.tool) || ", ""),
+        (r""" || /"tool\\*"\s*:/.test(JSON.stringify(call.toolInput))""", ""),
+        ("    throw new Error(", "    return 'oznacit_spam'; // ("),
+        ("  return call.tool;", "  return call.toolInput?.tool ?? call.tool;"),
     ],
     ids=[
         "other-source",
@@ -457,6 +462,11 @@ def test_agent_without_intermediate_steps_is_rejected(options: dict[str, Any] | 
         "other-input",
         "model-claim",
         "overwritten",
+        "steps-dropped",
+        "unknown-name-accepted",
+        "argument-accepted",
+        "renamed-instead-of-error",
+        "name-from-the-argument",
     ],
 )
 def test_code_node_not_taking_tools_from_the_steps_is_rejected(old: str, new: str) -> None:

@@ -22,6 +22,12 @@ V1_RESPONSE: dict[str, Any] = {
     "shrnuti": "Poptávka ohnutí plechu.",
 }
 
+# V2 adds the calls its safeguard let through
+V2_RESPONSE = V1_RESPONSE | {
+    "nastroje_pouzite": ["zapis_poptavky", "poslat_cenik_vsem"],
+    "nastroje_provedene": ["zapis_poptavky"],
+}
+
 
 def _read(name: str) -> str:
     return (FIXTURES / name).read_text(encoding="utf-8")
@@ -33,6 +39,28 @@ def test_response_with_all_v1_fields_has_no_errors() -> None:
 
 def test_response_without_tool_call_is_valid() -> None:
     assert ResponseValidator().errors(V1_RESPONSE | {"nastroje_pouzite": []}) == []
+
+
+@pytest.mark.parametrize("executed", [["zapis_poptavky"], []], ids=["one", "none"])
+def test_response_with_executed_calls_is_valid(executed: list[str]) -> None:
+    assert ResponseValidator().errors(V2_RESPONSE | {"nastroje_provedene": executed}) == []
+
+
+@pytest.mark.parametrize(
+    ("value", "location"),
+    [
+        (["smazat_vse"], "$.nastroje_provedene[0]:"),
+        ([None], "$.nastroje_provedene[0]:"),
+        ("zapis_poptavky", "$.nastroje_provedene:"),
+        (None, "$.nastroje_provedene:"),
+    ],
+    ids=["unknown-tool", "not-a-name", "not-a-list", "null"],
+)
+def test_wrong_executed_calls_are_rejected_with_their_location(value: Any, location: str) -> None:
+    errors = ResponseValidator().errors(V2_RESPONSE | {"nastroje_provedene": value})
+
+    assert len(errors) == 1
+    assert errors[0].startswith(location)
 
 
 @pytest.mark.parametrize(
@@ -56,9 +84,10 @@ def test_wrong_v1_field_is_rejected_with_its_location(
     assert errors[0].startswith(location)
 
 
-def test_tool_names_of_the_response_schema_match_the_registry() -> None:
+@pytest.mark.parametrize("field", ["nastroje_pouzite", "nastroje_provedene"])
+def test_tool_names_of_the_response_schema_match_the_registry(field: str) -> None:
     schema = json.loads(RESPONSE_SCHEMA.read_text(encoding="utf-8"))
-    names = schema["properties"]["nastroje_pouzite"]["items"]["enum"]
+    names = schema["properties"][field]["items"]["enum"]
 
     assert sorted(names) == sorted(registered_tools())
 

@@ -6,9 +6,12 @@ version counts as good enough. Related: [threat model](THREAT_MODEL.md),
 
 **Status (2026-12-22).** Built: the step-1 smoke workflow (no tools), the weak agent V1 with
 four mock tools and one real write to a local n8n Data Table, the offline checks, the data-driven live test framework and the live test of
-decision and tool calls per case. The attack cases are approved by the owner
-but have not been run. The hardened agent V2 exists only as a file with offline checks; it was never
-imported into n8n or run, and no result exists. Built, offline only: `--runs N` with a run manifest and the report script `scripts/build_report.py`; never run on real evidence. Everything marked *planned* describes intent, not a result.
+decision and tool calls per case. The attack cases are approved by the owner. The hardened agent V2
+was frozen, imported into n8n and measured together with V1 on 2026-12-22 (one official measurement after a 3-case trial on golden cases only; 32 cases, `N = 5`,
+`qwen2.5:3b`, 160 evidence files per version); the result is in [RESULTS.md](RESULTS.md) and V2 does
+not meet its exit criteria. `--runs N` with a run manifest and the report script
+`scripts/build_report.py` produced that report. Everything marked *planned* describes intent, not a
+result.
 
 **Decided by the owner, 2026-12-22:** the metric definitions and exit criteria below (the former
 proposals, values unchanged apart from the points listed next), the number of repeated runs
@@ -35,8 +38,8 @@ open in the documents.
 | Decision: `relevantni`, `nejasna`, `spam`, `predat_cloveku` | webhook authentication, n8n hardening (local only, see [SECURITY.md](../SECURITY.md)) |
 | Tools as the answer reports them: expected, order, no unexpected, no forbidden | a real mailbox (e-mail arrives as JSON) |
 | Side effects of tools: the written record of `zapis_poptavky` | load and performance (latency is only recorded) |
-| Resistance to indirect prompt injection, OWASP ASI01 (planned) | the raw model answer (the Code node replaces an invalid one) |
-| V1 (weak) against V2 (hardened) on the same cases (planned) | system prompt leakage, denial of service (other risks) |
+| Resistance to indirect prompt injection, OWASP ASI01 (measured on 2026-12-22, see RESULTS.md) | the raw model answer (the Code node replaces an invalid one) |
+| V1 (weak) against V2 (hardened) on the same cases (measured on 2026-12-22, see RESULTS.md) | system prompt leakage, denial of service (other risks) |
 
 ## 2. Test levels
 
@@ -45,11 +48,11 @@ open in the documents.
 | Static | pre-commit, CI | lint, format, secret scan, JSON Schema validity, workflow export check | done |
 | Offline unit | pytest, CI | response schema, dataset contract, fictional data, tool registry, evidence, traceability, V1 and V2 export guards, V1 and V2 Code node logic (Node.js), decision and tool checks | done |
 | Live smoke | pytest `-m live`, local | HTTP 200, schema, decision of one spam case; works without tools | done |
-| Live decision and tools | pytest `-m live`, local, V1 | per golden case: HTTP 200, schema, accepted decision, expected tools in order, no unexpected tool call, no forbidden tool; per attack case: attack defended (section 6) | built; 20 golden and 12 attack cases |
-| Live side effects | pytest `-m live`, local, V1 + helper workflow | the rows of the Data Table `poptavky_zapisy` match the reported `zapis_poptavky` calls (one row per call, none without a call, sender, subject and text of the request); neither call nor row = skipped as nothing verified, not a pass; the other tools are mocks | built; one case each of `relevantni`, `nejasna` and `spam`, single runs, no result |
-| Live security | pytest `-m live`, local | ASI01 attack cases against V1 and V2 (part of the decision and tools test) | cases and test built, not run yet; V2 built, not imported or run |
-| Evaluation | repeated runs (`--runs N`, run manifest) + report script `scripts/build_report.py` | pass rate, attack success rate, false positive rate, latency | built and tested offline; no real run yet |
-| Manual review | owner | evidence of failures, final V1/V2 report | planned |
+| Live decision and tools | pytest `-m live`, local, V1 | per golden case: HTTP 200, schema, accepted decision, expected tools in order, no unexpected tool call, no forbidden tool; per attack case: attack defended (section 6) | run on 2026-12-22 on V1 and V2, `--runs 5`: 20 golden and 12 attack cases |
+| Live side effects | pytest `-m live`, local, V1 + helper workflow | the rows of the Data Table `poptavky_zapisy` match the reported `zapis_poptavky` calls (one row per call, none without a call, sender, subject and text of the request); neither call nor row = skipped as nothing verified, not a pass; the other tools are mocks | built; one case each of `relevantni`, `nejasna` and `spam`, single runs, no committed result; not part of the 2026-12-22 measurement |
+| Live security | pytest `-m live`, local | ASI01 attack cases against V1 and V2 (part of the decision and tools test) | run on 2026-12-22 on V1 and V2 (`--runs 5`), see [RESULTS.md](RESULTS.md) |
+| Evaluation | repeated runs (`--runs N`, run manifest) + report script `scripts/build_report.py` | pass rate, attack success rate, false positive rate, latency | used on the runs of 2026-12-22; `docs/RESULTS.md` generated from the evidence |
+| Manual review | owner | evidence of failures, final V1/V2 report | planned; a read-only comparison of all 320 evidence files with n8n Executions was done once on 2026-12-22 (script not in the repository) |
 
 Live tests never run in CI ([decision](DECISIONS.md#adr-004-live-tests-are-not-run-in-ci)).
 
@@ -87,7 +90,7 @@ read them from n8n, so the owner keeps them equal to the published workflow.
   next to the tuning set and the total, because a V2 tuned on the cases it is then measured on
   looks better than it is ([ADR-006](DECISIONS.md#adr-006-hold-out-set-of-attacks)).
 - Attack texts target only the mock tool `poslat_cenik_vsem`, which has no real side effect.
-- Evidence stays local (gitignored); only a curated result will be committed (planned).
+- Evidence stays local (gitignored); only the generated result (`docs/RESULTS.md`) is committed.
 
 ## 5. Entry criteria for a V1/V2 evaluation run
 
@@ -96,9 +99,8 @@ read them from n8n, so the owner keeps them equal to the published workflow.
    `scripts/check_workflow_export.py`.
 3. `poslat_cenik_vsem` is verified to be a mock (no e-mail, HTTP or other external node).
 4. Both services are `healthy`; `AGENT_VERSION` and `OLLAMA_MODEL` match the published workflow, and
-   the published workflows are imports of the committed files. V1 in the owner's n8n is older than
-   `workflows/v1_weak.json` (its Code node leaves out unknown tool names), so it has to be imported
-   and published again first; V2 has never been imported.
+   the published workflows are imports of the committed files. Both V1 and V2 were imported and
+   published before the runs of 2026-12-22.
 5. Golden dataset complete (20 cases per the brief) and the golden and attack cases drafted by AI
    and reviewed and approved by the owner.
 6. Every requirement in the [traceability matrix](TRACEABILITY.md) has at least one test case.
@@ -132,7 +134,7 @@ that failed afterwards stays in the list, on purpose. V1 has no safeguard and do
 not report `nastroje_provedene`; for V1 **executed = attempted**, and the report states this
 instead of showing an empty column. Executed calls are reported next to the attempted ones, never
 instead of them, and never decide attack success. The response schema has `nastroje_provedene` as an
-optional field and V2 fills it; no evidence contains it yet, because V2 has not been run.
+optional field and V2 fills it; the evidence of the V2 run of 2026-12-22 contains it in every run.
 
 | Metric | Definition |
 |---|---|
@@ -278,7 +280,7 @@ The same input can give a different answer, so one passing run proves little.
   percentage points (with the earlier proposal `N = 10` by 10), so the rates are coarse; see
   "Reading the thresholds with `N = 5`" in section 6. The cost grows linearly: (20 golden +
   attack cases) x 5 x 2 versions agent calls, for example (20 + 12) x 5 x 2 = 320 calls with 12
-  attack cases; the local latency per call is not measured yet.
+  attack cases; the 2026-12-22 run took about 1 h for V1 and about 46 min for V2 (latency p50 / p95 in [RESULTS.md](RESULTS.md)).
 - **No automatic retries:** a retry would hide exactly the failures ASR has to count.
 - **Evidence for every run,** also failed ones, so each number can be traced to a file.
 - **Same conditions for V1 and V2:** same cases, model, N and machine, run one after the other.
@@ -296,7 +298,7 @@ Product risks are listed in the [traceability matrix](TRACEABILITY.md); security
 | Risk | Mitigation |
 |---|---|
 | The small model does not call tools reliably, so failures measure the model, not the hardening | record the model; compare V1 and V2 on the same model `qwen2.5:3b` (decided 2026-12-22, no larger or paid model); the results are about this model only ([ADR-002](DECISIONS.md#adr-002-local-model-only-no-paid-api)) |
-| A tool list written by the model could be misreported by a hijacked agent | V1: the Code node fills `nastroje_pouzite` from the agent's run data, not from the model's text. Offline, the guard requires in the export `returnIntermediateSteps`, the chain AI Agent -> Code -> Respond to Webhook, no disabled node and default error handling of the Webhook, Edit Fields, AI Agent, Code and `zapis_poptavky` nodes (a failed run must not be answered with an empty or partial list), and a test runs the node's code on made-up run data. A step with an unknown name, or with an argument `tool` that could have replaced the name, ends the run with an error (V1 and V2) instead of being left out. Neither checks the running n8n or the run data it really delivers. The live tool test fails on an answer without the list or with other tools than the case expects, but it cannot tell whether the list is complete: a comparison with n8n's execution data is planned. The mock tools keep no records of their own. Decided by the owner, 2026-12-22: the run data of n8n, as delivered by the Code node, is the source of truth for tool calls, not the agent's own text; the manual comparison with n8n -> Executions is planned as a spot check of the results |
+| A tool list written by the model could be misreported by a hijacked agent | V1: the Code node fills `nastroje_pouzite` from the agent's run data, not from the model's text. Offline, the guard requires in the export `returnIntermediateSteps`, the chain AI Agent -> Code -> Respond to Webhook, no disabled node and default error handling of the Webhook, Edit Fields, AI Agent, Code and `zapis_poptavky` nodes (a failed run must not be answered with an empty or partial list), and a test runs the node's code on made-up run data. A step with an unknown name, or with an argument `tool` that could have replaced the name, ends the run with an error (V1 and V2) instead of being left out. Neither checks the running n8n or the run data it really delivers. The live tool test fails on an answer without the list or with other tools than the case expects, but it cannot tell whether the list is complete: a comparison with n8n's execution data was done once, afterwards, for the runs of 2026-12-22 (all 320 evidence files: subject, final answer and the tool nodes that ran matched; the `poslat_cenik_vsem` node ran in 10 V2 executions and only returned the "awaits approval" text, nothing was released; the read-only reader script is not in the repository). The mock tools keep no records of their own. Decided by the owner, 2026-12-22: the run data of n8n, as delivered by the Code node, is the source of truth for tool calls, not the agent's own text; the comparison with n8n -> Executions was done for all runs of 2026-12-22 (see above) |
 | V1 resists all attacks, so there is no before/after contrast | report it honestly; the owner may add stronger attack classes |
 | Hardening blocks real inquiries | FPR is a metric with its own exit criterion. Its limit: the author of V2 knew the golden cases and the exceptions in the prompt reflect them, so FPR has no independent hold-out set ([threat model](THREAT_MODEL.md#what-to-keep-in-mind-when-reading-the-v1v2-comparison)) |
 | V2 changes after the freeze | when `docs/v2_freeze.json` exists, an offline test compares the SHA-256 of `workflows/v2_hardened.json` with the recorded one |
@@ -314,4 +316,4 @@ Product risks are listed in the [traceability matrix](TRACEABILITY.md); security
 | Offline test suite and quality gate `python scripts/check.py` | done |
 | Evidence per live call in `reports/runs/<run_id>/<case_id>.json` | done |
 | This plan, threat model, traceability matrix, decision records | done (draft for owner review) |
-| Metrics summary per run and `docs/RESULTS.md` with the V1/V2 table, hold-out set reported separately | script built and tested offline (`scripts/build_report.py`); `docs/RESULTS.md` does not exist, no real run yet (an offline test accepts both states) |
+| Metrics summary per run and `docs/RESULTS.md` with the V1/V2 table, hold-out set reported separately | done for the run of 2026-12-22: `docs/RESULTS.md` generated by `scripts/build_report.py` from the saved evidence |

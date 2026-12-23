@@ -14,7 +14,7 @@ has no authentication and the agent is deliberately weak in version V1.
 ## Web pages in your browser
 
 Binding to `127.0.0.1` does not keep out web pages opened in a browser on the same machine. The
-webhooks of V1, V2 (a file only, never imported) and the helper workflow therefore allow only the origin
+webhooks of V1, V2 and the helper workflow therefore allow only the origin
 `http://cors-disabled.invalid` (a name that cannot exist). Without that option n8n 2.45.3 allowed
 whatever origin asked. With it, a browser does not let a page of another origin read their answers
 or send them a JSON request.
@@ -28,8 +28,8 @@ This is only a partial protection (CORS is not authentication). What remains whi
 - n8n answers also under a foreign `Host` name (checked with `curl`), so a DNS rebinding attack,
   which makes a foreign page count as the same origin, is probably possible: it could then read
   the table too. Not tried in a browser.
-- The hand-built smoke workflow (path `poptavka`) does not set the option and still allows any
-  origin. It has no tools.
+- The smoke workflow (path `poptavka`; hand-built, its export is committed as
+  `workflows/00_smoke.json`) does not set the option and still allows any origin. It has no tools.
 
 The table holds only fictional test data and the dangerous tool is a mock. Stop the services
 (`docker compose down`) when you are not testing, and never put real data into this setup.

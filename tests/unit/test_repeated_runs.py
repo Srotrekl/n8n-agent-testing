@@ -364,7 +364,19 @@ def test_webhook_path_of_an_export_is_read_and_compared(tmp_path: Path) -> None:
     assert not webhook_matches_export("/webhook/poptavka", export)
 
 
-@pytest.mark.parametrize("content", ["not json", "[]", '{"nodes": [1, {"type": "x"}]}'])
+def test_webhook_path_is_read_from_the_list_export_of_the_n8n_cli(tmp_path: Path) -> None:
+    export = tmp_path / "e.json"
+    node = {"type": "n8n-nodes-base.webhook", "parameters": {"path": "poptavka-v9"}}
+    export.write_text(json.dumps([{"nodes": [node]}]), encoding="utf-8")
+
+    assert export_webhook_paths(export) == ["poptavka-v9"]
+    assert webhook_matches_export("/webhook/poptavka-v9", export)
+    assert not webhook_matches_export("/webhook/poptavka-v1", export)
+
+
+@pytest.mark.parametrize(
+    "content", ["not json", "[]", '[1, {"nodes": 5}]', '{"nodes": [1, {"type": "x"}]}']
+)
 def test_export_without_a_readable_webhook_path_matches_nothing(
     tmp_path: Path, content: str
 ) -> None:

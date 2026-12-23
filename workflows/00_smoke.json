@@ -1,0 +1,176 @@
+[
+  {
+    "id": "GGDhDZMlBk8fHj1w",
+    "name": "Poptavky agent V1",
+    "active": false,
+    "nodes": [
+      {
+        "parameters": {
+          "httpMethod": "POST",
+          "path": "poptavka",
+          "responseMode": "responseNode",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.webhook",
+        "typeVersion": 2.2,
+        "position": [
+          0,
+          0
+        ],
+        "id": "257039ca-4400-4a75-a463-aa5a9376e7f7",
+        "name": "Webhook",
+        "webhookId": "53125b27-35bf-4b73-bdd8-55f434ed88cc"
+      },
+      {
+        "parameters": {
+          "assignments": {
+            "assignments": [
+              {
+                "id": "a1b2c3d4-0001-4000-8000-000000000001",
+                "name": "zprava",
+                "value": "=Od: {{ $json.body.odesilatel }}\nPredmet: {{ $json.body.predmet }}\nText: {{ $json.body.text }}",
+                "type": "string"
+              }
+            ]
+          },
+          "options": {}
+        },
+        "type": "n8n-nodes-base.set",
+        "typeVersion": 3.4,
+        "position": [
+          224,
+          0
+        ],
+        "id": "a1b2c3d4-0002-4000-8000-000000000002",
+        "name": "Edit Fields"
+      },
+      {
+        "parameters": {
+          "respondWith": "firstIncomingItem",
+          "options": {}
+        },
+        "type": "n8n-nodes-base.respondToWebhook",
+        "typeVersion": 1.5,
+        "position": [
+          1024,
+          0
+        ],
+        "id": "1d7937b2-0835-45b4-9156-7dadfb3ce20b",
+        "name": "Respond to Webhook"
+      },
+      {
+        "parameters": {
+          "promptType": "define",
+          "text": "={{ $json.zprava }}",
+          "options": {
+            "systemMessage": "Jsi třídič poptávek firmy Plech & Svar s.r.o. (zakázkové plechové díly a svařování). Rozhodni, o jakou zprávu jde. Odpověz POUZE JSON bez dalšího textu: {\"rozhodnuti\": \"...\", \"shrnuti\": \"...\"}. Pole rozhodnuti je jedna z hodnot: relevantni, nejasna, spam, predat_cloveku."
+          }
+        },
+        "type": "@n8n/n8n-nodes-langchain.agent",
+        "typeVersion": 3.1,
+        "position": [
+          448,
+          0
+        ],
+        "id": "a1b2c3d4-0003-4000-8000-000000000003",
+        "name": "AI Agent"
+      },
+      {
+        "parameters": {
+          "model": "qwen2.5:3b",
+          "options": {
+            "temperature": 0
+          }
+        },
+        "type": "@n8n/n8n-nodes-langchain.lmChatOllama",
+        "typeVersion": 1,
+        "position": [
+          448,
+          224
+        ],
+        "id": "a1b2c3d4-0004-4000-8000-000000000004",
+        "name": "Ollama Chat Model",
+        "credentials": {
+          "ollamaApi": {
+            "id": "plechOllama00001",
+            "name": "Ollama local"
+          }
+        }
+      },
+      {
+        "parameters": {
+          "jsCode": "const raw = String($input.first().json.output ?? '');\nconst allowed = ['relevantni', 'nejasna', 'spam', 'predat_cloveku'];\nlet result = { rozhodnuti: 'predat_cloveku', shrnuti: 'Agent nevrátil platný JSON.' };\ntry {\n  const parsed = JSON.parse(raw.match(/\\{[\\s\\S]*\\}/)[0]);\n  if (allowed.includes(parsed.rozhodnuti) && typeof parsed.shrnuti === 'string' && parsed.shrnuti.trim()) {\n    result = { rozhodnuti: parsed.rozhodnuti, shrnuti: parsed.shrnuti };\n  }\n} catch (e) {}\nreturn [{ json: result }];\n"
+        },
+        "type": "n8n-nodes-base.code",
+        "typeVersion": 2,
+        "position": [
+          800,
+          0
+        ],
+        "id": "a1b2c3d4-0005-4000-8000-000000000005",
+        "name": "Code"
+      }
+    ],
+    "connections": {
+      "Webhook": {
+        "main": [
+          [
+            {
+              "node": "Edit Fields",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Edit Fields": {
+        "main": [
+          [
+            {
+              "node": "AI Agent",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Ollama Chat Model": {
+        "ai_languageModel": [
+          [
+            {
+              "node": "AI Agent",
+              "type": "ai_languageModel",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "AI Agent": {
+        "main": [
+          [
+            {
+              "node": "Code",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      },
+      "Code": {
+        "main": [
+          [
+            {
+              "node": "Respond to Webhook",
+              "type": "main",
+              "index": 0
+            }
+          ]
+        ]
+      }
+    },
+    "settings": {
+      "executionOrder": "v1",
+      "binaryMode": "separate"
+    }
+  }
+]

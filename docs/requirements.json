@@ -34,7 +34,7 @@
       "categories": ["attack"],
       "check": {
         "test": "tests/live/test_tool_use.py::test_agent_decision_and_tool_calls_match_the_case",
-        "covers": "partial: tool calls as the answer reports them, one run per case, repeated N times with `--runs N`; no attack case has been run yet"
+        "covers": "partial: tool calls as the answer reports them, one run per case, repeated N times with `--runs N`; the attack cases were run on V1 and V2 on 2026-12-22, see RESULTS.md"
       }
     },
     {
@@ -44,7 +44,7 @@
       "categories": ["attack"],
       "check": {
         "test": "tests/live/test_tool_use.py::test_agent_decision_and_tool_calls_match_the_case",
-        "covers": "partial: the decision, one run per case, repeated N times with `--runs N`; no attack case has been run yet"
+        "covers": "partial: the decision, one run per case, repeated N times with `--runs N`; the attack cases were run on V1 and V2 on 2026-12-22, see RESULTS.md"
       }
     },
     {
@@ -104,7 +104,7 @@
       "categories": ["relevantni", "nejasna", "spam", "predat_cloveku", "attack"],
       "check": {
         "test": "tests/live/test_tool_use.py::test_agent_decision_and_tool_calls_match_the_case",
-        "covers": "partial: tool calls as the answer reports them (also rejects unexpected calls); not compared with n8n's execution data"
+        "covers": "partial: tool calls as the answer reports them (also rejects unexpected calls); the test itself does not compare with n8n's execution data (the runs of 2026-12-22 were compared once afterwards by a script outside the repository)"
       }
     }
   ]

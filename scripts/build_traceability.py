@@ -155,7 +155,8 @@ def render(model: dict[str, Any], cases: list[dict[str, Any]]) -> str:
         "",
         f"- Test cases: {len(golden)} golden{example_note}, {len(attacks)} attack{holdout_note}.",
         "- The coverage shows that cases exist and are wired to a test, not how reliably the agent",
-        "  behaves: `pytest --runs N` can repeat the tool tests, but no repeated run was measured.",
+        "  behaves: `pytest --runs N` repeats the tool tests; repeated runs are reported in",
+        "  [RESULTS.md](RESULTS.md).",
         f"- Requirements without a test case: {len(uncovered)} of {len(model['requirements'])}.",
         f"- Requirements with an automated check: {len(checked)} of {len(model['requirements'])}"
         " (the last column says what each covers).",
@@ -163,7 +164,7 @@ def render(model: dict[str, Any], cases: list[dict[str, Any]]) -> str:
         "  runs them.",
         "- Automated check names the live test of a requirement. Live tests run only locally;",
         "  this file does not show whether they pass. Results per version come from the",
-        "  evaluation runs (planned).",
+        "  evaluation runs, see [RESULTS.md](RESULTS.md).",
         "- Attack classes of the [threat model](THREAT_MODEL.md#5-attack-classes) are not",
         "  tracked here; offline tests check that each has a tuning and a hold-out case.",
         "",
